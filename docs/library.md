@@ -502,6 +502,19 @@ The context is adaptive (owner, 2026-10-30): `library.context_tokens` (default 3
 whose text fits is sent whole; a longer one is map-reduced by its sections (each section condensed,
 then the condensed parts answered together), whatever the server.
 
+## Books (2026-11-30, D68)
+
+A reference book too large for one page or one request is added on the command line:
+`sudo -u www-data bin/reporion library:book book.pdf --key=osborn2024 --title=… --dry-run`, then
+again without `--dry-run`. It becomes a head page `library:{key}` (its record, the original, the
+table of contents) and one private page per chapter `library:{key}:{nn}-{slug}`, split by the
+PDF's bookmarks, else by pages opening in a large font, else by the top headings (EPUB, HTML,
+Markdown), or one file a chapter for a folder. A stopped run is finished by the same command and
+`--key`. Each passage carries "Book > Chapter > Section", which search weighs; a hit in a book is
+widened to its section, read in order, so a question about a pathology or an examination gets
+the book's whole part on it. Ask the library reads books like articles; **Ask this book** on the
+head page keeps the question to its chapters.
+
 ## How it is built
 
 On a `feat/library` branch in a worktree (`~/.claude/worktrees/library`), checked on a throwaway
