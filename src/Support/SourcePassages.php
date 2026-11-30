@@ -20,7 +20,7 @@ final class SourcePassages
     public const PASSAGE = 1200;
 
     /**
-     * @return list<array{n: int, page: ?int, text: string}>
+     * @return list<array{n: int, page: ?int, section: string, text: string}>
      */
     public static function cut(string $text): array
     {
@@ -40,12 +40,42 @@ final class SourcePassages
             $parts[] = $part;
         }
         $out = [];
+        $stack = [];
         foreach ($parts as $n => $part) {
+            // The headings before a part's first text are its section; those further in set the
+            // section of the parts after it
+            $lead = (string) preg_replace(self::MARKER, '', $part);
+            $section = null;
+            foreach (preg_split('/\n/u', $lead) ?: [] as $line) {
+                if (preg_match(self::HEADING, $line, $h) === 1) {
+                    $stack = self::push($stack, \strlen($h[1]), $h[2]);
+                } elseif ($section === null && trim($line) !== '') {
+                    $section = implode(' > ', $stack);
+                }
+            }
+            $section ??= implode(' > ', $stack);
             // A part opens with the page marker in force where it starts (SourceChunks::split())
-            $out[] = ['n' => $n, 'page' => preg_match(self::MARKER, $part, $m) === 1 ? (int) $m[1] : null, 'text' => $part];
+            $out[] = ['n' => $n, 'page' => preg_match(self::MARKER, $part, $m) === 1 ? (int) $m[1] : null, 'section' => $section, 'text' => $part];
         }
 
         return $out;
+    }
+
+    /** A heading line `#`…`###` */
+    private const HEADING = '/^(#{1,3})[ \t]+(.+)$/u';
+
+    /**
+     * @param array<int, string> $stack heading text by level
+     *
+     * @return array<int, string>
+     */
+    private static function push(array $stack, int $level, string $title): array
+    {
+        $stack = array_filter($stack, static fn (int $l): bool => $l < $level, ARRAY_FILTER_USE_KEY);
+        $stack[$level] = trim($title, " \t#");
+        ksort($stack);
+
+        return $stack;
     }
 
     /** A page marker (Support\SourceText) */
@@ -57,7 +87,7 @@ final class SourcePassages
     /**
      * A library source's passages: its body without the reference list it keeps at the end
      *
-     * @return list<array{n: int, page: ?int, text: string}>
+     * @return list<array{n: int, page: ?int, section: string, text: string}>
      */
     public static function ofSource(string $body): array
     {
