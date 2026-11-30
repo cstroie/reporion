@@ -99,6 +99,27 @@ final class LibraryAskTest extends HttpTestCase
         self::assertStringNotContainsString('"source":"' . $cole . '"', $read, 'a reader does not ask');
     }
 
+    public function testAskThisBookReadsItsChaptersOnly(): void
+    {
+        $storage = $this->storage();
+        $storage->create('library:neuro2024', ['title' => 'Neuroradiology', 'visibility' => 'private', 'children' => 'chapters', 'csl' => ['type' => 'book', 'title' => 'Neuroradiology']], "# Neuroradiology\n\n1. [Demyelinating disease](library:neuro2024:01-demyelinating-disease)\n", 'owner');
+        $storage->create('library:neuro2024:01-demyelinating-disease', ['title' => 'Demyelinating disease', 'visibility' => 'private', 'book' => 'neuro2024', 'csl' => ['type' => 'chapter', 'title' => 'Demyelinating disease', 'container-title' => 'Neuroradiology']], "# Demyelinating disease\n\n## Multiple sclerosis\n\nDawson fingers on sagittal FLAIR.\n", 'owner');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $writer = (new FlatFileUserStore($this->dataRoot))->find('writer');
+        $book = (string) $index->findByPath('library:neuro2024', $writer)['pid'];
+
+        $response = $this->ask('writer', ['question' => 'What are Dawson fingers?', 'source' => $book]);
+
+        self::assertSame(200, $response->status, $response->body);
+        $data = json_decode($response->body, true)['data'];
+        self::assertSame(['neuro2024:01-demyelinating-disease'], array_values(array_unique(array_column($data['sources'], 'key'))));
+        $sent = $this->server->lastRequest()['body']['messages'][1]['content'];
+        self::assertStringContainsString('Dawson fingers', $sent);
+        self::assertStringNotContainsString('128 patients', $sent, 'no other source');
+        $page = Kernel::boot($this->config)->handle(new Request('GET', '/library:neuro2024', cookies: ['reporion' => (new Session('test-secret', 'reporion', 3600, new FlatFileUserStore($this->dataRoot)))->issue('writer')]))->body;
+        self::assertStringContainsString('Ask this book', $page);
+    }
+
     public function testOnlyAnEditorOfTheLibraryAsksAndOnlyWithThePrompt(): void
     {
         foreach ([null, 'reader'] as $user) {

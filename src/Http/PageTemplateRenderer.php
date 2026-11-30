@@ -161,6 +161,8 @@ final class PageTemplateRenderer
         // A library source (docs/library.md): its reference, its original, its record to correct
         $vars['librarySource'] = LibrarySource::isSource($record->frontmatter) ? [
             'pid' => $record->pid,
+            // A book's head (D68): Ask this book, over its chapters
+            'book' => LibrarySource::isBook($record->frontmatter),
             'notebooks' => $principal !== null && $currentRev === null ? ($this->highlights?->notebooks($record->pid, $principal) ?? []) : [],
             'key' => substr($record->path, (int) strrpos($record->path, ':') + 1),
             'rev' => $record->rev,

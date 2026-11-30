@@ -103,19 +103,33 @@ final class LibraryAiController
                 $history[] = ['question' => mb_substr($turn['question'], 0, self::MAX_QUESTION), 'answer' => mb_substr($turn['answer'], 0, 4000)];
             }
         }
-        // Ask this paper (2026-11-15): `source` is the pid of one source the caller reads; the question stays in it
-        $source = null;
+        // Ask this paper (2026-11-15): `source` is the pid of one source the caller reads; the question stays in it.
+        // Ask this book (D68, 2026-11-30): a book's head stands for its chapters the caller reads
+        $sources = null;
         if (\is_string($fields['source'] ?? null)) {
             $row = $this->index->findByPid($fields['source'], $principal);
             $path = $row !== null ? (string) $row['path'] : '';
             if ($row === null || !str_starts_with($path, $this->libraryNamespace . ':') || substr_count($path, ':') !== substr_count($this->libraryNamespace, ':') + 1) {
                 return ApiResponse::error(404, 'not_found', 'Not found.');
             }
-            $source = ['key' => substr($path, \strlen($this->libraryNamespace) + 1), 'path' => $path, 'pid' => (string) $row['pid'], 'title' => (string) $row['title']];
+            $sources = [['key' => substr($path, \strlen($this->libraryNamespace) + 1), 'path' => $path, 'pid' => (string) $row['pid'], 'title' => (string) $row['title']]];
+            $meta = json_decode((string) ($row['meta_json'] ?? ''), true);
+            if (\is_array($meta) && LibrarySource::isBook($meta) && $this->index instanceof \Reporion\Index\Sqlite) {
+                $sources = [];
+                foreach ($this->index->sourcePids($path, $principal) as $pid) {
+                    $chapter = $this->index->findByPid($pid, $principal);
+                    if ($chapter !== null) {
+                        $sources[] = ['key' => substr((string) $chapter['path'], \strlen($this->libraryNamespace) + 1), 'path' => (string) $chapter['path'], 'pid' => $pid, 'title' => (string) $chapter['title']];
+                    }
+                }
+                if ($sources === []) {
+                    return ApiResponse::error(404, 'not_found', 'Not found.');
+                }
+            }
         }
         $library = $this->library;
 
-        return $this->answered($request, ($fields['stream'] ?? false) === true, fn (?\Closure $event): array => $library->ask($question, $history, $principal, $request, $event, $source));
+        return $this->answered($request, ($fields['stream'] ?? false) === true, fn (?\Closure $event): array => $library->ask($question, $history, $principal, $request, $event, $sources));
     }
 
     /** Whether Studio can read a script aloud: a speech model is set */

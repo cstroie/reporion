@@ -28,6 +28,17 @@ final class LibrarySource
     }
 
     /**
+     * Whether a page is a book's head (D68, Service\Library\Book): a record of `type: book`
+     * whose chapters are the pages under it
+     *
+     * @param array<string, mixed> $frontmatter
+     */
+    public static function isBook(array $frontmatter): bool
+    {
+        return \is_array($frontmatter['csl'] ?? null) && ($frontmatter['csl']['type'] ?? null) === 'book' && ($frontmatter['children'] ?? null) === 'chapters';
+    }
+
+    /**
      * A book chapter's place, prefixed to each of its passages' heading path: "Book > Chapter".
      * A chapter page (Service\Library\Book) carries `book` (the book's key) and a CSL record of
      * `type: chapter` whose `container-title` is the book; '' for any other page
