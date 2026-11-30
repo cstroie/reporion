@@ -153,7 +153,7 @@ final class PassageSearch
         $scored = [];
         foreach ($this->index?->passagesAbout($terms, $pids, $principal, self::WORDS) ?? [] as $rank => $p) {
             $id = $p['pid'] . ':' . $p['n'];
-            $all[$id] = ['path' => $p['path'], 'key' => null, 'title' => $p['title'], 'page' => $p['page'], 'text' => $p['text']];
+            $all[$id] = ['path' => $p['path'], 'key' => null, 'title' => $p['title'], 'page' => $p['page'], 'text' => $p['text'], 'pid' => $p['pid'], 'n' => $p['n'], 'section' => ($p['book'] ?? false) ? ($p['section'] ?? '') : ''];
             $scored[] = ['id' => $id, 'score' => $score($p['text']), 'rank' => $rank];
         }
         usort($scored, static fn (array $a, array $b): int => [$b['score'], $a['rank']] <=> [$a['score'], $b['rank']]);
@@ -172,7 +172,7 @@ final class PassageSearch
                 $hits = $this->index->passageCandidates($vector, $this->embedder->model, $pids, $principal, self::SEMANTIC, $this->minScore);
                 $missing = array_values(array_filter($hits, static fn (array $h): bool => !isset($all[$h['pid'] . ':' . $h['n']])));
                 foreach ($this->index->passagesAt(array_map(static fn (array $h): array => ['pid' => $h['pid'], 'n' => $h['n']], $missing), $principal) as $id => $p) {
-                    $all[$id] = ['path' => $p['path'], 'key' => null, 'title' => $p['title'], 'page' => $p['page'], 'text' => $p['text']];
+                    $all[$id] = ['path' => $p['path'], 'key' => null, 'title' => $p['title'], 'page' => $p['page'], 'text' => $p['text'], 'pid' => $p['pid'], 'n' => $p['n'], 'section' => ($p['book'] ?? false) ? ($p['section'] ?? '') : ''];
                 }
                 foreach ($hits as $hit) {
                     $id = $hit['pid'] . ':' . $hit['n'];
@@ -189,7 +189,82 @@ final class PassageSearch
         $texts = \count($own) + \count($pids ?? []);
         $perSource = $pids !== null && $texts > 0 ? max(self::PER_SOURCE, intdiv($max, $texts)) : self::PER_SOURCE;
 
-        return $this->pack($keyword, $meaningIds, $all, $budget, $max, $perSource) + ['failed' => $failed];
+        $packed = $this->pack($keyword, $meaningIds, $all, $budget, $max, $perSource);
+
+        return ['passages' => $this->widen($packed['passages'], $budget, $principal), 'semantic' => $packed['semantic'], 'failed' => $failed];
+    }
+
+    /** The most neighbours read on each side of a chosen passage of a section */
+    private const NEIGHBOURS = 2;
+
+    /**
+     * Parent-document retrieval for sources cut into sections (a book's chapters, D68): a chosen
+     * passage that has a section is given the passages next to it in the same section, nearest
+     * first, while the budget lasts, and the passages of one section are joined in reading order
+     * under their place ("Book > Chapter > Section"), so the answer reads a whole part of the book
+     * rather than scattered sentences. Order is the order the sections were first chosen in.
+     *
+     * @param list<array<string, mixed>> $chosen
+     *
+     * @return list<array{key: ?string, path: string, title: string, page: ?int, text: string}>
+     */
+    private function widen(array $chosen, int $budget, ?User $principal): array
+    {
+        $used = array_sum(array_map(static fn (array $p): int => mb_strlen((string) $p['text']), $chosen));
+        $groups = [];
+        $order = [];
+        foreach ($chosen as $i => $p) {
+            $section = (string) ($p['section'] ?? '');
+            $g = $section !== '' && isset($p['pid']) ? $p['pid'] . "\0" . $section : 'one' . $i;
+            if (!isset($groups[$g])) {
+                $groups[$g] = [];
+                $order[] = $g;
+            }
+            $groups[$g][(int) ($p['n'] ?? 0)] = $p;
+        }
+        if ($this->index !== null) {
+            foreach ($order as $g) {
+                $first = reset($groups[$g]);
+                if (!isset($first['pid']) || ($first['section'] ?? '') === '') {
+                    continue;
+                }
+                $places = [];
+                foreach (array_keys($groups[$g]) as $n) {
+                    for ($d = 1; $d <= self::NEIGHBOURS; ++$d) {
+                        foreach ([$n - $d, $n + $d] as $m) {
+                            if ($m >= 0 && !isset($groups[$g][$m])) {
+                                $places[$m] = ['pid' => $first['pid'], 'n' => $m, 'd' => $d];
+                            }
+                        }
+                    }
+                }
+                uasort($places, static fn (array $a, array $b): int => [$a['d'], $a['n']] <=> [$b['d'], $b['n']]);
+                $found = $this->index->passagesAt(array_map(static fn (array $p): array => ['pid' => $p['pid'], 'n' => $p['n']], array_values($places)), $principal);
+                foreach ($places as $m => $place) {
+                    $p = $found[$first['pid'] . ':' . $m] ?? null;
+                    if ($p === null || !$p['book'] || $p['section'] !== $first['section'] || $used + mb_strlen($p['text']) > $budget) {
+                        continue;
+                    }
+                    $used += mb_strlen($p['text']);
+                    $groups[$g][$m] = ['path' => $p['path'], 'key' => null, 'title' => $p['title'], 'page' => $p['page'], 'text' => $p['text'], 'pid' => $p['pid'], 'n' => $m, 'section' => $p['section']];
+                }
+            }
+        }
+        $out = [];
+        foreach ($order as $g) {
+            ksort($groups[$g]);
+            $parts = array_values($groups[$g]);
+            $first = $parts[0];
+            $out[] = [
+                'key' => $first['key'],
+                'path' => $first['path'],
+                'title' => $first['title'],
+                'page' => $first['page'],
+                'text' => \count($parts) === 1 && ($first['section'] ?? '') === '' ? $first['text'] : '[' . $first['section'] . "]\n\n" . implode("\n\n", array_column($parts, 'text')),
+            ];
+        }
+
+        return $out;
     }
 
     /**
