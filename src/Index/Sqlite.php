@@ -1103,7 +1103,7 @@ final class Sqlite implements IndexInterface
      * @param list<string>  $terms folded
      * @param ?list<string> $pids
      *
-     * @return list<array{pid: string, path: string, title: string, n: int, page: ?int, text: string, snippet: string}>
+     * @return list<array{pid: string, path: string, title: string, n: int, page: ?int, section: string, text: string, snippet: string}>
      */
     public function passagesAbout(array $terms, ?array $pids, ?User $principal, int $limit = 80): array
     {
@@ -1116,14 +1116,14 @@ final class Sqlite implements IndexInterface
             $parts[] = '(' . $prefix . ' OR ' . $this->ftsExpanded($term) . ')';
         }
 
-        return $parts === [] ? [] : $this->passages('text:(' . implode(' OR ', $parts) . ')', $pids, $principal, $limit);
+        return $parts === [] ? [] : $this->passages('{text section}:(' . implode(' OR ', $parts) . ')', $pids, $principal, $limit);
     }
 
     /**
      * Library passages holding every word of $query (as /search reads a query: D28 synonyms, each
      * word quoted), best first: the library's own text search
      *
-     * @return list<array{pid: string, path: string, title: string, n: int, page: ?int, text: string, snippet: string}>
+     * @return list<array{pid: string, path: string, title: string, n: int, page: ?int, section: string, text: string, snippet: string}>
      */
     public function passagesMatching(string $query, ?User $principal, int $limit = 200): array
     {
@@ -1138,7 +1138,7 @@ final class Sqlite implements IndexInterface
      *
      * @param list<array{pid: string, n: int}> $places
      *
-     * @return array<string, array{pid: string, path: string, title: string, n: int, page: ?int, text: string, snippet: string}> by "pid:n"
+     * @return array<string, array{pid: string, path: string, title: string, n: int, page: ?int, section: string, text: string, snippet: string}> by "pid:n"
      */
     public function passagesAt(array $places, ?User $principal): array
     {
@@ -1152,7 +1152,7 @@ final class Sqlite implements IndexInterface
                 $params['n' . $i] = $place['n'];
             }
             [$clauseSql, $clauseParams] = Query::visibilityClause($principal, 'p.visibility', 'p.ns');
-            $stmt = $this->pdo->prepare('SELECT f.pid, p.path, p.title, f.n, f.page, f.text, \'\' AS snippet FROM passage_fts f JOIN pages p ON p.pid = f.pid WHERE (' . implode(' OR ', $or) . ')' . $clauseSql);
+            $stmt = $this->pdo->prepare('SELECT f.pid, p.path, p.title, f.n, f.page, f.section, f.text, \'\' AS snippet FROM passage_fts f JOIN pages p ON p.pid = f.pid WHERE (' . implode(' OR ', $or) . ')' . $clauseSql);
             $stmt->execute($params + $clauseParams);
             foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
                 $passage = self::passageRow($row);
@@ -1214,7 +1214,7 @@ final class Sqlite implements IndexInterface
     /**
      * @param ?list<string> $pids
      *
-     * @return list<array{pid: string, path: string, title: string, n: int, page: ?int, text: string, snippet: string}>
+     * @return list<array{pid: string, path: string, title: string, n: int, page: ?int, section: string, text: string, snippet: string}>
      */
     private function passages(string $match, ?array $pids, ?User $principal, int $limit): array
     {
@@ -1233,11 +1233,11 @@ final class Sqlite implements IndexInterface
             $in = ' AND f.pid IN (' . implode(', ', $marks) . ')';
         }
         $stmt = $this->pdo->prepare(
-            "SELECT f.pid, p.path, p.title, f.n, f.page, f.text,
+            "SELECT f.pid, p.path, p.title, f.n, f.page, f.section, f.text,
                     snippet(passage_fts, 0, '" . self::SNIPPET_OPEN . "', '" . self::SNIPPET_CLOSE . "', '…', 24) AS snippet
              FROM passage_fts f JOIN pages p ON p.pid = f.pid
              WHERE passage_fts MATCH :match" . $in . $clauseSql . '
-             ORDER BY f.rank, f.pid, f.n LIMIT ' . max(1, min(1000, $limit))
+             ORDER BY bm25(passage_fts, 1.0, 3.0), f.pid, f.n LIMIT ' . max(1, min(1000, $limit))
         );
         $stmt->execute($params);
 
@@ -1247,7 +1247,7 @@ final class Sqlite implements IndexInterface
     /**
      * @param array<string, mixed> $row
      *
-     * @return array{pid: string, path: string, title: string, n: int, page: ?int, text: string, snippet: string}
+     * @return array{pid: string, path: string, title: string, n: int, page: ?int, section: string, text: string, snippet: string}
      */
     private static function passageRow(array $row): array
     {
@@ -1257,6 +1257,7 @@ final class Sqlite implements IndexInterface
             'title' => (string) $row['title'],
             'n' => (int) $row['n'],
             'page' => $row['page'] !== null && $row['page'] !== '' ? (int) $row['page'] : null,
+            'section' => (string) ($row['section'] ?? ''),
             'text' => (string) $row['text'],
             'snippet' => (string) $row['snippet'],
         ];
@@ -1453,9 +1454,11 @@ final class Sqlite implements IndexInterface
         // A library source's passages (2026-11-02), the cut index:vectors embeds
         $this->pdo->prepare('DELETE FROM passage_fts WHERE pid = ?')->execute([$snapshot->pid]);
         if (LibrarySource::isSource($fm)) {
-            $insert = $this->pdo->prepare('INSERT INTO passage_fts (text, pid, n, page) VALUES (?, ?, ?, ?)');
+            $insert = $this->pdo->prepare('INSERT INTO passage_fts (text, section, pid, n, page) VALUES (?, ?, ?, ?, ?)');
+            $book = LibrarySource::bookTrail($fm);
             foreach (SourcePassages::ofSource($snapshot->body) as $passage) {
-                $insert->execute([$passage['text'], $snapshot->pid, $passage['n'], $passage['page']]);
+                $section = SourcePassages::trail($book, $passage['section']);
+                $insert->execute([$passage['text'], $section, $snapshot->pid, $passage['n'], $passage['page']]);
             }
         }
     }

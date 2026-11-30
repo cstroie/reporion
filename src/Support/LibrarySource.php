@@ -26,4 +26,28 @@ final class LibrarySource
     {
         return self::isSource($frontmatter) && ($frontmatter['visibility'] ?? 'private') !== 'private';
     }
+
+    /**
+     * A book chapter's place, prefixed to each of its passages' heading path: "Book > Chapter".
+     * A chapter page (Service\Library\Book) carries `book` (the book's key) and a CSL record of
+     * `type: chapter` whose `container-title` is the book; '' for any other page
+     *
+     * @param array<string, mixed> $frontmatter
+     */
+    public static function bookTrail(array $frontmatter): string
+    {
+        $csl = $frontmatter['csl'] ?? null;
+        if (!\is_string($frontmatter['book'] ?? null) || !\is_array($csl)) {
+            return '';
+        }
+        $parts = [];
+        foreach (['container-title', 'title'] as $key) {
+            $value = $csl[$key] ?? null;
+            if (\is_string($value) && trim($value) !== '') {
+                $parts[] = trim(str_replace('>', '›', $value));
+            }
+        }
+
+        return implode(' > ', $parts);
+    }
 }

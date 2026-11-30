@@ -61,6 +61,21 @@ final class SourcePassages
         return $out;
     }
 
+    /**
+     * A passage's whole heading path: $outer (a chapter's "Book > Chapter") then its own, the
+     * chapter's `#` title said once when its body repeats it
+     */
+    public static function trail(string $outer, string $section): string
+    {
+        $a = $outer === '' ? [] : explode(' > ', $outer);
+        $b = $section === '' ? [] : explode(' > ', $section);
+        if ($a !== [] && $b !== [] && mb_strtolower(end($a)) === mb_strtolower($b[0])) {
+            array_shift($b);
+        }
+
+        return implode(' > ', [...$a, ...$b]);
+    }
+
     /** A heading line `#`…`###` */
     private const HEADING = '/^(#{1,3})[ \t]+(.+)$/u';
 

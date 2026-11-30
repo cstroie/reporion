@@ -299,7 +299,7 @@ final class SqliteTest extends IndexTestCase
         self::assertSame($this->fetchAll($incrementalPath, $links), $this->fetchAll($rebuiltPath, $links));
         self::assertCount(5, $this->fetchAll($rebuiltPath, $links));
         self::assertSame([['dst_path' => 'x:y']], $this->fetchAll($rebuiltPath, 'SELECT dst_path FROM links WHERE dst_pid IS NULL'), 'only the link to a page that does not exist is broken');
-        $passages = 'SELECT pid, n, page, text FROM passage_fts ORDER BY pid, n';
+        $passages = 'SELECT pid, n, page, section, text FROM passage_fts ORDER BY pid, n';
         self::assertSame($this->fetchAll($incrementalPath, $passages), $this->fetchAll($rebuiltPath, $passages));
         self::assertGreaterThan(1, \count($this->fetchAll($rebuiltPath, $passages)));
         self::assertSame(['p7'], array_values(array_unique(array_column($this->fetchAll($rebuiltPath, $passages), 'pid'))), 'only a library source has passages');
@@ -334,6 +334,22 @@ final class SqliteTest extends IndexTestCase
         self::assertSame([], $index->passagesAbout(['fazekas'], null, $reader), 'a page that is no source has none');
         $index->remove('p2');
         self::assertSame([], $this->fetchColumn($path, "SELECT pid FROM passage_fts WHERE pid = 'p2'"));
+    }
+
+    public function testABookChaptersPassagesCarryTheirPlaceAndAreFoundByIt(): void
+    {
+        [$index] = $this->newIndex();
+        $filler = str_repeat('Sequences and parameters are listed below for each field strength. ', 30);
+        $body = "# Demyelinating disease\n\n## Multiple sclerosis\n\n" . $filler . "\n\n### MRI protocol\n\n" . $filler . "\n\n## ADEM\n\n" . $filler;
+        $index->index($this->snapshot('c1', 'library:neuro2024:07-demyelinating', ['book' => 'neuro2024', 'csl' => ['type' => 'chapter', 'title' => 'Demyelinating disease', 'container-title' => 'Neuroradiology']], $body));
+        $index->index($this->snapshot('c2', 'library:other2021', ['csl' => ['title' => 'Other']], $filler));
+        $reader = new User('reader', '', false, [new \Reporion\Auth\Grant('library', \Reporion\Auth\GrantRole::Viewer)], true, 'now', 'now');
+
+        $sections = array_column($index->passagesAt(array_map(static fn (int $n): array => ['pid' => 'c1', 'n' => $n], range(0, 9)), $reader), 'section');
+        self::assertContains('Neuroradiology > Demyelinating disease > Multiple sclerosis > MRI protocol', $sections, 'the chapter title said once');
+        $about = $index->passagesAbout(['sclerosis', 'protocol'], null, $reader);
+        self::assertSame('c1', $about[0]['pid'], 'found by its place though the text never names it');
+        self::assertStringContainsString('MRI protocol', $about[0]['section']);
     }
 
     public function testAMultiExamReportIndexesItsExamsFacetsAndAccessions(): void

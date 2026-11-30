@@ -334,10 +334,12 @@ CREATE TABLE passage_vectors (
 
 ```
 CREATE VIRTUAL TABLE passage_fts USING fts5(
-  text, pid UNINDEXED, n UNINDEXED, page UNINDEXED,
+  text, section, pid UNINDEXED, n UNINDEXED, page UNINDEXED,
   tokenize = "unicode61 remove_diacritics 2"
 );
 ```
+
+- **`section`** (2026-11-30, `010_passage_section.sql`, owner-approved): the heading path in force where the passage starts (`SourcePassages::cut()`), and for a book chapter (`book` + `csl.type: chapter`, `LibrarySource::bookTrail()`) prefixed by "Book > Chapter", the chapter's own `#` said once (`SourcePassages::trail()`). `passagesAbout()` matches `{text section}` and orders by `bm25(passage_fts, 1.0, 3.0)`, so a question finds the right part of a large book even where the passage never names its subject. The migration makes the table again, empty, and blanks the `body_sha` of the sources that had passages, so `index:verify` (or a rebuild) refills them. Vectors still embed the text alone.
 
 - **Derived per page by `index()`** (like `fts`): a page that is a library source (`Support\LibrarySource::isSource()`: `csl` or `original`) has its passages deleted and written again on every save; `rebuild()` truncates and refills it, so the rebuild-equals-incremental test covers it; `remove()` deletes a page's rows. Deleting `index.sqlite` loses nothing (invariant 1).
 - **Queries:** `passagesAbout($terms, $pids, $principal)` (any word, by stem or a D28 synonym: the asks), `passagesMatching($query, $principal)` (every word, as `/search` reads a query: the library's search), `passagesAt($places)` (the text for what the vectors found, to check their `sha`), `passageLengths($pids)` (whether a notebook fits whole), `passagePids()`, `sourcePids($ns)`: each joined to `pages` under `visibilityClause()` (invariant 6); BM25 order, `snippet()` with the search's markers.
