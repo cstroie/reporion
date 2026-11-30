@@ -1456,10 +1456,8 @@ final class Sqlite implements IndexInterface
         $this->pdo->prepare('DELETE FROM passage_fts WHERE pid = ?')->execute([$snapshot->pid]);
         if (LibrarySource::isSource($fm)) {
             $insert = $this->pdo->prepare('INSERT INTO passage_fts (text, section, pid, n, page) VALUES (?, ?, ?, ?, ?)');
-            $book = LibrarySource::bookTrail($fm);
-            foreach (SourcePassages::ofSource($snapshot->body) as $passage) {
-                $section = SourcePassages::trail($book, $passage['section']);
-                $insert->execute([$passage['text'], $section, $snapshot->pid, $passage['n'], $passage['page']]);
+            foreach (SourcePassages::ofPage($fm, $snapshot->body) as $passage) {
+                $insert->execute([$passage['text'], $passage['section'], $snapshot->pid, $passage['n'], $passage['page']]);
             }
         }
     }

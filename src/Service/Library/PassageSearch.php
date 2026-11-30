@@ -10,6 +10,7 @@ use Reporion\Auth\User;
 use Reporion\Exception\AiException;
 use Reporion\Index\Sqlite;
 use Reporion\Service\Ai\Embedder;
+use Reporion\Support\LibrarySource;
 use Reporion\Support\RecallTerms;
 use Reporion\Support\SourcePassages;
 
@@ -82,12 +83,14 @@ final class PassageSearch
         $keyword = [];
         $byPid = [];
         foreach ($texts as $t => $text) {
+            $book = '';
             if (isset($text['record'])) {
                 $byPid[$text['record']->pid] = $t;
+                $book = LibrarySource::bookTrail($text['record']->frontmatter);
             }
             foreach (SourcePassages::cut($text['text']) as $p) {
                 $id = $t . ':' . $p['n'];
-                $all[$id] = ['t' => $t, 'n' => $p['n'], 'page' => $p['page'], 'text' => $p['text']];
+                $all[$id] = ['t' => $t, 'n' => $p['n'], 'page' => $p['page'], 'text' => $p['text'], 'embed' => SourcePassages::forEmbedding(SourcePassages::trail($book, $p['section']), $p['text'])];
                 $score = \count(RecallTerms::matched($terms, RecallTerms::fold($p['text'])));
                 if ($score > 0) {
                     $keyword[] = ['id' => $id, 'score' => $score, 't' => $t];
@@ -153,7 +156,7 @@ final class PassageSearch
         $scored = [];
         foreach ($this->index?->passagesAbout($terms, $pids, $principal, self::WORDS) ?? [] as $rank => $p) {
             $id = $p['pid'] . ':' . $p['n'];
-            $all[$id] = ['path' => $p['path'], 'key' => null, 'title' => $p['title'], 'page' => $p['page'], 'text' => $p['text'], 'pid' => $p['pid'], 'n' => $p['n'], 'section' => ($p['book'] ?? false) ? ($p['section'] ?? '') : ''];
+            $all[$id] = ['path' => $p['path'], 'key' => null, 'title' => $p['title'], 'page' => $p['page'], 'text' => $p['text'], 'pid' => $p['pid'], 'n' => $p['n'], 'section' => ($p['book'] ?? false) ? ($p['section'] ?? '') : '', 'embed' => SourcePassages::forEmbedding($p['section'] ?? '', $p['text'])];
             $scored[] = ['id' => $id, 'score' => $score($p['text']), 'rank' => $rank];
         }
         usort($scored, static fn (array $a, array $b): int => [$b['score'], $a['rank']] <=> [$a['score'], $b['rank']]);
@@ -172,12 +175,12 @@ final class PassageSearch
                 $hits = $this->index->passageCandidates($vector, $this->embedder->model, $pids, $principal, self::SEMANTIC, $this->minScore);
                 $missing = array_values(array_filter($hits, static fn (array $h): bool => !isset($all[$h['pid'] . ':' . $h['n']])));
                 foreach ($this->index->passagesAt(array_map(static fn (array $h): array => ['pid' => $h['pid'], 'n' => $h['n']], $missing), $principal) as $id => $p) {
-                    $all[$id] = ['path' => $p['path'], 'key' => null, 'title' => $p['title'], 'page' => $p['page'], 'text' => $p['text'], 'pid' => $p['pid'], 'n' => $p['n'], 'section' => ($p['book'] ?? false) ? ($p['section'] ?? '') : ''];
+                    $all[$id] = ['path' => $p['path'], 'key' => null, 'title' => $p['title'], 'page' => $p['page'], 'text' => $p['text'], 'pid' => $p['pid'], 'n' => $p['n'], 'section' => ($p['book'] ?? false) ? ($p['section'] ?? '') : '', 'embed' => SourcePassages::forEmbedding($p['section'] ?? '', $p['text'])];
                 }
                 foreach ($hits as $hit) {
                     $id = $hit['pid'] . ':' . $hit['n'];
                     // A vector only for the text it was made from
-                    if (isset($all[$id]) && Embedder::sha($this->embedder->model, $all[$id]['text']) === $hit['sha']) {
+                    if (isset($all[$id]) && Embedder::sha($this->embedder->model, $all[$id]['embed'] ?? $all[$id]['text']) === $hit['sha']) {
                         $meaningIds[] = $id;
                     }
                 }
@@ -348,7 +351,7 @@ final class PassageSearch
         $ids = [];
         foreach ($this->index->passageCandidates($vector, $this->embedder->model, array_map('strval', array_keys($byPid)), $principal, self::SEMANTIC, $this->minScore) as $hit) {
             $id = $byPid[$hit['pid']] . ':' . $hit['n'];
-            if (isset($all[$id]) && Embedder::sha($this->embedder->model, $all[$id]['text']) === $hit['sha']) {
+            if (isset($all[$id]) && Embedder::sha($this->embedder->model, $all[$id]['embed'] ?? $all[$id]['text']) === $hit['sha']) {
                 $ids[] = $id;
             }
         }

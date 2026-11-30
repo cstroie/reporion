@@ -35,4 +35,12 @@ final class SourcePassagesTest extends TestCase
             self::assertStringContainsString(trim($p['text']), $text . "\n\n");
         }
     }
+
+    public function testAPassageIsEmbeddedWithItsHeadingPath(): void
+    {
+        self::assertSame("[A > B]\n\ntext", SourcePassages::forEmbedding('A > B', 'text'));
+        self::assertSame('text', SourcePassages::forEmbedding('', 'text'), 'no heading: the text alone, as before');
+        $fm = ['book' => 'k', 'csl' => ['type' => 'chapter', 'title' => 'Chapter', 'container-title' => 'Book']];
+        self::assertSame('Book > Chapter > Part', SourcePassages::ofPage($fm, "# Chapter\n\n## Part\n\nSome text.")[0]['section']);
+    }
 }

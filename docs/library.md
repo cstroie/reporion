@@ -504,16 +504,53 @@ then the condensed parts answered together), whatever the server.
 
 ## Books (2026-11-30, D68)
 
-A reference book too large for one page or one request is added on the command line:
-`sudo -u www-data bin/reporion library:book book.pdf --key=osborn2024 --title=… --dry-run`, then
-again without `--dry-run`. It becomes a head page `library:{key}` (its record, the original, the
-table of contents) and one private page per chapter `library:{key}:{nn}-{slug}`, split by the
-PDF's bookmarks, else by pages opening in a large font, else by the top headings (EPUB, HTML,
-Markdown), or one file a chapter for a folder. A stopped run is finished by the same command and
-`--key`. Each passage carries "Book > Chapter > Section", which search weighs; a hit in a book is
-widened to its section, read in order, so a question about a pathology or an examination gets
-the book's whole part on it. Ask the library reads books like articles; **Ask this book** on the
-head page keeps the question to its chapters.
+A reference book (a compendium) is too large for one page or one request. It is split into
+chapters, and a question reads only the sections it is about.
+
+### How to add a book
+
+It is a command-line job: there is no upload cap and no request timeout, so a large file is fine.
+
+1. **Copy the file to the server** (a PDF with or without bookmarks, an EPUB, HTML or Markdown
+   file, or a folder holding one file per chapter, named in order).
+2. **Look at the split first** (writes nothing):
+
+   ```
+   sudo -u www-data bin/reporion library:book /path/to/book.pdf --key=osborn2024 \
+     --title="Osborn's Brain" --author="Osborn, Anne G." --year=2024 \
+     --publisher="Elsevier" --isbn=9780443109652 --tags=neuro --dry-run
+   ```
+
+   It prints the chapters found, their pages, and how (`bookmarks`, `headings`, `files`).
+   Run it as the web server's user: `data/` is that user's.
+3. **Add it:** the same command without `--dry-run`. For a big book run it inside `screen` or
+   `tmux`, so a dropped connection does not stop it; each tool (`pdftotext`, `pdftohtml`,
+   `pandoc`) may take up to 30 minutes.
+4. **If it stopped halfway**, run the same command with the same `--key`: the chapters already
+   written show `kept`, only the missing ones are added.
+5. **For search by meaning**, run `sudo -u www-data bin/reporion index:vectors` (needs the
+   embedding model of Admin → AI).
+6. **Ask it:** open `library:{key}` and use **Ask this book**; Ask the library and Ask the
+   notebook read its chapters like any source.
+
+Notes:
+
+- The book and every chapter are private, like every library source.
+- A chapter holding a patient's CNP is left out (`refused_patient_data`, exit 1).
+- A scanned PDF with no text layer is read by OCR only up to 30 pages: run it through OCR first
+  (`ocrmypdf in.pdf out.pdf`).
+- The first time after the update that brought books (index migration 010), run
+  `bin/reporion index:verify` once: it re-indexes the library sources' passages.
+
+### How it works
+
+The book becomes a head page `library:{key}` (its record, the original, the table of contents)
+and one private page per chapter `library:{key}:{nn}-{slug}`. Chapters come from the PDF's
+bookmarks, else from pages opening in a large font, else from the top headings (EPUB, HTML,
+Markdown), or one file per chapter for a folder. Each passage carries "Book > Chapter > Section",
+which both the word search (weighted) and the vectors use; a hit in a book is widened to its
+section, read in order, so a question about a pathology or an examination gets the book's whole
+part on it.
 
 ## How it is built
 

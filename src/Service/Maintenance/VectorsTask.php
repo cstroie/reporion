@@ -144,12 +144,12 @@ final class VectorsTask implements MaintenanceTask, ProgressAware
                 continue;
             }
             $seenSources[$page->pid] = true;
-            $passages = SourcePassages::ofSource($page->body);
+            $passages = SourcePassages::ofPage($page->frontmatter, $page->body);
             if ($passages === []) {
                 $report->count('sources_no_text');
                 continue;
             }
-            $shas = array_map(static fn (array $p): string => Embedder::sha($model, $p['text']), $passages);
+            $shas = array_map(static fn (array $p): string => Embedder::sha($model, SourcePassages::forEmbedding($p['section'], $p['text'])), $passages);
             $state = $passageStates[$page->pid] ?? null;
             if (!$force && $state !== null && $state['model'] === $model && $state['shas'] === $shas) {
                 $report->count('sources_current');
@@ -227,7 +227,7 @@ final class VectorsTask implements MaintenanceTask, ProgressAware
      * never sent, never matched); one the server rejects is a row with no vector and no sha, so the
      * next run asks for the source again
      *
-     * @param list<array{n: int, page: ?int, text: string}> $passages
+     * @param list<array{n: int, page: ?int, section: string, text: string}> $passages
      * @param list<string>                                  $shas
      *
      * @return ?AiException the error that stops the run, nothing of this source written; null: done
@@ -237,7 +237,7 @@ final class VectorsTask implements MaintenanceTask, ProgressAware
         $rows = [];
         $send = [];
         foreach ($passages as $i => $p) {
-            ['text' => $text, 'withheld' => $withheld] = Context::passageEmbeddingText($page, $p['text']);
+            ['text' => $text, 'withheld' => $withheld] = Context::passageEmbeddingText($page, SourcePassages::forEmbedding($p['section'], $p['text']));
             $rows[$i] = ['n' => $p['n'], 'sha' => $shas[$i], 'page' => $p['page'], 'vec' => []];
             if ($text === null) {
                 if ($withheld) {

@@ -106,7 +106,7 @@ final class PassageVectorsTest extends StorageTestCase
         self::assertSame(\count($passages), $apply['passages_embedded']);
         $state = $this->index->passageStates()[$page->pid];
         self::assertSame('embed-test', $state['model']);
-        self::assertSame(array_map(static fn (array $p): string => Embedder::sha('embed-test', $p['text']), $passages), $state['shas'], 'passage n is the query\'s passage n');
+        self::assertSame(array_map(static fn (array $p): string => Embedder::sha('embed-test', SourcePassages::forEmbedding($p['section'], $p['text'])), $passages), $state['shas'], 'passage n is the query\'s passage n');
 
         self::assertSame(1, $task->run(MaintenanceTask::APPLY, 'owner', $task->options([]))->summary()['sources_current']);
 
@@ -115,6 +115,28 @@ final class PassageVectorsTest extends StorageTestCase
 
         $this->storage->delete('library:abel2020', 'owner');
         self::assertSame([], $this->index->passageStates(), 'a deleted page takes its passages along');
+    }
+
+    public function testABookChaptersVectorsAreMadeFromItsHeadingPathAndText(): void
+    {
+        $fm = ['title' => 'Demyelinating disease', 'visibility' => 'private', 'book' => 'neuro2024', 'csl' => ['type' => 'chapter', 'title' => 'Demyelinating disease', 'container-title' => 'Neuroradiology']];
+        $body = "# Demyelinating disease\n\n## Multiple sclerosis\n\n" . str_repeat('Ovoid lesions perpendicular to the ventricles. ', 30) . "\n\n### MRI protocol\n\n" . str_repeat('Sagittal FLAIR and post-contrast T1. ', 30) . "\n";
+        $this->storage->create('library:neuro2024:01-demyelinating-disease', $fm, $body, 'owner');
+        $task = Kernel::vectorsTask($this->config(), $this->storage, $this->index);
+        $task->run(MaintenanceTask::APPLY, 'owner', $task->options([]));
+
+        $page = $this->storage->read('library:neuro2024:01-demyelinating-disease');
+        $passages = SourcePassages::ofPage($page->frontmatter, $page->body);
+        self::assertSame('Neuroradiology > Demyelinating disease > Multiple sclerosis > MRI protocol', end($passages)['section']);
+        $expected = array_map(static fn (array $p): string => Embedder::sha('embed-test', SourcePassages::forEmbedding($p['section'], $p['text'])), $passages);
+        self::assertSame($expected, $this->index->passageStates()[$page->pid]['shas'], 'the heading path is embedded with the text');
+        self::assertNotSame(Embedder::sha('embed-test', end($passages)['text']), end($expected));
+
+        // The query side checks the same string: a chapter's passage is found by meaning
+        $reader = new User('reader', '', false, [new Grant('library', GrantRole::Viewer)], true, '', '');
+        $search = new PassageSearch(Embedder::fromConfig($this->config()), $this->index, 0.1);
+        $found = $search->find([], [$page->pid], [], 100000, 'Neuroradiology Demyelinating MRI protocol', $reader);
+        self::assertGreaterThan(0, $found['semantic']);
     }
 
     public function testLimitCountsWholeSourcesAfterReports(): void

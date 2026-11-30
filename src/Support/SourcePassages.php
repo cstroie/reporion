@@ -62,6 +62,35 @@ final class SourcePassages
     }
 
     /**
+     * A library source's passages with their whole heading path: a book chapter's "Book > Chapter"
+     * before its own (LibrarySource::bookTrail()). What passage_fts and passage_vectors both keep
+     *
+     * @param array<string, mixed> $frontmatter
+     *
+     * @return list<array{n: int, page: ?int, section: string, text: string}>
+     */
+    public static function ofPage(array $frontmatter, string $body): array
+    {
+        $book = LibrarySource::bookTrail($frontmatter);
+        $out = [];
+        foreach (self::ofSource($body) as $p) {
+            $p['section'] = self::trail($book, $p['section']);
+            $out[] = $p;
+        }
+
+        return $out;
+    }
+
+    /**
+     * What a passage's vector is made from, and its sha checked against (2026-11-30): its heading
+     * path, then its text, so a passage that never names its subject is still near a question about it
+     */
+    public static function forEmbedding(string $section, string $text): string
+    {
+        return $section !== '' ? '[' . $section . "]\n\n" . $text : $text;
+    }
+
+    /**
      * A passage's whole heading path: $outer (a chapter's "Book > Chapter") then its own, the
      * chapter's `#` title said once when its body repeats it
      */
