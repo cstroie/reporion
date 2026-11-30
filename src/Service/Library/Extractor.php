@@ -116,6 +116,26 @@ final class Extractor
         }
     }
 
+    /**
+     * A PDF's whole layout as `pdftohtml -xml` gives it (each page's lines with their font, then
+     * the bookmarks' `<outline>`), for cutting a book into chapters (Book)
+     *
+     * @throws LibraryException TOOL_MISSING, TIMEOUT, FAILED
+     */
+    public function layoutXml(string $bytes): string
+    {
+        $dir = $this->tmpDir();
+        try {
+            $in = $dir . '/in.pdf';
+            file_put_contents($in, $bytes);
+            [$exit, $xml] = $this->run([$this->tools['pdftohtml'], '-xml', '-i', '-q', '-stdout', $in], $this->timeout);
+
+            return $exit === 0 ? $xml : '';
+        } finally {
+            self::removeTree($dir);
+        }
+    }
+
     /** @return array<string, bool> each tool, and whether it runs */
     public function check(): array
     {

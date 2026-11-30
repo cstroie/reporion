@@ -252,6 +252,14 @@ final class Application
 
             return new LibraryAttachCommand(Kernel::library($config, $storage, $index, $audit()), $audit());
         });
+        $app->register('library:book', LibraryBookCommand::class, static function () use ($indexAndStorage, $audit, $config): CommandInterface {
+            [$storage] = $indexAndStorage();
+            $settings = \is_array($config['library'] ?? null) ? $config['library'] : [];
+            $tools = array_filter(\is_array($settings['tools'] ?? null) ? $settings['tools'] : [], 'is_string');
+
+            // A book is read for as long as it takes (30 minutes a tool)
+            return new LibraryBookCommand(new \Reporion\Service\Library\Book($storage, new \Reporion\Service\Library\Extractor((string) $config['paths']['data'] . '/tmp', $tools, 1800), Kernel::libraryNamespace($config)), $audit());
+        });
         $app->register('library:duplicates', LibraryDuplicatesCommand::class, static function () use ($indexAndStorage, $audit, $config): CommandInterface {
             [$storage, $index] = $indexAndStorage();
 
