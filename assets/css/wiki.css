@@ -1528,8 +1528,8 @@ section[id^="plugin-"] .wk-panel-h h2 > .wk-mono { white-space: nowrap; } /* the
   .wk-ai-grid { grid-template-columns: minmax(0, 1fr); }
 }
 /* Phase 33e: a card per prompt profile */
-.wk-ai-profiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: var(--space-3); align-items: start; }
-.wk-ai-profile { padding: var(--space-3) var(--space-4) var(--space-4); border: 1px solid var(--color-divider); border-radius: var(--radius-md); min-width: 0; }
+.wk-ai-profiles { columns: 360px; column-gap: var(--space-3); } /* brick (masonry): each panel takes the next free spot in its column */
+.wk-ai-profile { break-inside: avoid; margin-bottom: var(--space-3); display: block; padding: var(--space-3) var(--space-4) var(--space-4); border: 1px solid var(--color-divider); border-radius: var(--radius-md); min-width: 0; }
 .wk-ai-profile[data-on="1"] { border-color: var(--color-accent); }
 .wk-ai-profile-h { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-1) var(--space-2); margin-bottom: var(--space-3); }
 .wk-ai-profile-h h3 { margin: 0; font-size: var(--text-md); overflow-wrap: anywhere; }
