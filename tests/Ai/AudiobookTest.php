@@ -82,15 +82,21 @@ final class AudiobookTest extends HttpTestCase
         $speech = $this->server->speech();
         self::assertSame(['2. Later.', 'The second chapter.'], array_column($speech, 'input'), 'the title, then the text: no repeated heading, citation or reference list');
         self::assertSame(['narrator', 'narrator'], array_column($speech, 'voice'));
+        self::assertSame([0.9, 0.9], array_column($speech, 'speed'), 'a little slower than normal by default');
         $kept = $this->storage()->read('library:book2024:02-later:audiobook');
         self::assertSame('wav', $kept->frontmatter['audio']['ext']);
         self::assertSame(Audiobook::PROMPT, $kept->frontmatter['analysis']['prompt']);
 
-        [$exit, $text] = $this->exec('book2024', '--voice=other');
+        self::assertSame(1, $this->exec('book2024', '--voice=3')[0], 'past the list of two');
+        self::assertSame(1, $this->exec('book2024', '--speed=5')[0]);
+        [$exit, $text] = $this->exec('book2024', '--voice=2', '--speed=0.8');
         self::assertSame(0, $exit, $text);
         $speech = \array_slice($this->server->speech(), 2);
         self::assertSame(['1. First.', 'The first chapter.'], array_column($speech, 'input'), 'the second chapter, already read, is kept');
-        self::assertSame(['other', 'other'], array_column($speech, 'voice'));
+        self::assertSame(['other', 'other'], array_column($speech, 'voice'), 'the second voice of the list');
+        self::assertSame([0.8, 0.8], array_column($speech, 'speed'));
+        [$exit, $text] = $this->exec('book2024', '--voice=af_heart', '--force', '--chapters=1');
+        self::assertSame(['af_heart', 'af_heart'], array_column(\array_slice($this->server->speech(), 4), 'voice'), 'a name as the server knows it');
 
         $audio = Kernel::boot($this->config)->handle(new Request('GET', '/library/audio/' . $kept->pid, cookies: ['reporion' => $this->cookie('owner')]));
         self::assertSame([200, 'audio/wav'], [$audio->status, $audio->headers['Content-Type']]);

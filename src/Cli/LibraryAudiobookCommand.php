@@ -25,6 +25,9 @@ use Reporion\Support\SpokenText;
  */
 final class LibraryAudiobookCommand implements CommandInterface
 {
+    /** The narrator's pace unless --speed says otherwise: a little slower than a voice's normal, for listening at length */
+    public const SPEED = 0.9;
+
     public function __construct(
         private readonly Audiobook $audiobook,
         private readonly ?Speaker $speaker,
@@ -36,11 +39,12 @@ final class LibraryAudiobookCommand implements CommandInterface
     {
         return new CommandHelp(
             summary: 'Reads a library book aloud, chapter by chapter, with the speech model of Admin → AI (an audiobook); or one source, or any page by its ## sections.',
-            usage: '<key|path> [--chapters=<1-5,8>] [--voice=<name>] [--force] [--actor=<username>] [--dry-run] [--json]',
+            usage: '<key|path> [--chapters=<1-5,8>] [--voice=<n|name>] [--speed=<0.5-2>] [--force] [--actor=<username>] [--dry-run] [--json]',
             options: [
                 '<key|path>' => 'a citation key (library:{key}: a book\'s chapters, or the source alone), or any page\'s path (docs:novellas:x): read by its ## sections when it has two or more, each its own file; never a report or a page with a patient',
                 '--chapters=<list>' => 'only these chapters or sections, by number as --dry-run lists them: 3, 1-5, 1,4,7-9 (default: all)',
-                '--voice=<name>' => 'the narrator\'s voice (default: the first voice of Admin → AI → Audio overview)',
+                '--voice=<n|name>' => 'the narrator\'s voice: 1 or 2, a voice of Admin → AI → Audio overview\'s list, or a name the server knows (af_heart); default 1',
+                '--speed=<0.5-2>' => 'the pace: 1 the voice\'s normal, lower slower (default ' . self::SPEED . ')',
                 '--force' => 'read again the chapters whose audio is already there',
                 '--actor=<username>' => 'on whose behalf it runs (audit); default: cli. The revisions are system:librarian\'s (D41)',
                 '--dry-run' => 'list the chapters, their length and what would be read; send nothing, write nothing',
@@ -52,7 +56,7 @@ final class LibraryAudiobookCommand implements CommandInterface
 
     public function run(array $args, Output $output): int
     {
-        $opts = ['chapters' => null, 'voice' => null, 'actor' => 'cli'];
+        $opts = ['chapters' => null, 'voice' => null, 'speed' => null, 'actor' => 'cli'];
         $positional = [];
         foreach ($args as $arg) {
             if (preg_match('/^--([a-z]+)=(.*)$/s', $arg, $m) === 1 && \array_key_exists($m[1], $opts) && $m[2] !== '') {
@@ -87,7 +91,19 @@ final class LibraryAudiobookCommand implements CommandInterface
         }
         if ($speaker !== null && $opts['voice'] !== null) {
             $speaker = $speaker->withVoice((string) $opts['voice']);
+            if ($speaker === null) {
+                $output->error('--voice: ' . $opts['voice'] . ' is past the voices of Admin → AI → Audio overview (' . implode(', ', array_filter($this->speaker->voices)) . ')');
+
+                return 1;
+            }
         }
+        $speed = is_numeric($opts['speed'] ?? self::SPEED) ? (float) ($opts['speed'] ?? self::SPEED) : 0.0;
+        if ($speed < 0.5 || $speed > 2.0) {
+            $output->error('--speed: a number from 0.5 to 2 (1 the voice\'s normal pace)');
+
+            return 1;
+        }
+        $speaker = $speaker?->withSpeed($speed);
         $librarian = new User(SystemActor::LIBRARIAN, '', true, [], true, '', '');
         try {
             $found = $this->audiobook->parts($positional[0], $librarian);
@@ -97,7 +113,7 @@ final class LibraryAudiobookCommand implements CommandInterface
             return 1;
         }
         if (!$json) {
-            $output->line(($dryRun ? 'Would read aloud ' : 'Reading aloud ') . $found['head']->path . ' (' . \count($found['parts']) . (\count($found['parts']) > 1 ? ' parts' : ' part') . ($speaker !== null ? ', ' . $speaker->model . ($speaker->voices[0] !== '' ? ' ' . $speaker->voices[0] : '') . ' on ' . $speaker->serverName : '') . '):' . ($dryRun ? ' (dry run, nothing sent)' : ''));
+            $output->line(($dryRun ? 'Would read aloud ' : 'Reading aloud ') . $found['head']->path . ' (' . \count($found['parts']) . (\count($found['parts']) > 1 ? ' parts' : ' part') . ($speaker !== null ? ', ' . $speaker->model . ($speaker->voices[0] !== '' ? ' ' . $speaker->voices[0] : '') . ' at ' . $speaker->speed . 'x on ' . $speaker->serverName : '') . '):' . ($dryRun ? ' (dry run, nothing sent)' : ''));
         }
 
         $results = [];

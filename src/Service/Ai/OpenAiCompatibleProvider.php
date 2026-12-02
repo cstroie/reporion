@@ -235,9 +235,10 @@ final class OpenAiCompatibleProvider implements ProviderInterface, EmbeddingProv
      *
      * @throws AiException timeout, unreachable, the server's refusal, or an answer that is no audio
      */
-    public function speech(string $text, string $model, string $voice, string $format = 'wav'): string
+    public function speech(string $text, string $model, string $voice, string $format = 'wav', ?float $speed = null): string
     {
-        $body = ['model' => $model, 'input' => $text, 'response_format' => $format] + ($voice !== '' ? ['voice' => $voice] : []);
+        // `speed` (OpenAI's and Kokoro's, 0.25–4): sent only when asked (the audiobook's --speed)
+        $body = ['model' => $model, 'input' => $text, 'response_format' => $format] + ($voice !== '' ? ['voice' => $voice] : []) + ($speed !== null ? ['speed' => $speed] : []);
         $handle = $this->open('POST', '/audio/speech', (string) json_encode($body, JSON_UNESCAPED_UNICODE));
         $audio = (string) stream_get_contents($handle, self::SPEECH_MAX_BYTES + 1);
         $meta = stream_get_meta_data($handle);

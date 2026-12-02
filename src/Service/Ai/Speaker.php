@@ -36,6 +36,7 @@ final class Speaker
         public readonly array $voices,
         public readonly string $serverName,
         private readonly int $pcmRate = self::PCM_RATE,
+        public readonly ?float $speed = null,
     ) {
     }
 
@@ -64,10 +65,27 @@ final class Speaker
         return new self(new OpenAiCompatibleProvider($server, new EgressGuard()), $model, $voices, $server->serverName, $rate >= 8000 && $rate <= 96000 ? $rate : self::PCM_RATE);
     }
 
-    /** The same speaker with $voice for both hosts (the audiobook's narrator, `--voice`) */
-    public function withVoice(string $voice): self
+    /**
+     * The same speaker with one voice for both hosts (the audiobook's narrator, `--voice`): a
+     * number is that voice of Admin → AI's list (1 the first host's, 2 the second's), else a name
+     * as the server knows it (`af_heart`); null for a number past the list
+     */
+    public function withVoice(string $voice): ?self
     {
-        return new self($this->provider, $this->model, [$voice, $voice], $this->serverName, $this->pcmRate);
+        if (ctype_digit($voice)) {
+            $voice = $this->voices[(int) $voice - 1] ?? '';
+            if ($voice === '') {
+                return null;
+            }
+        }
+
+        return new self($this->provider, $this->model, [$voice, $voice], $this->serverName, $this->pcmRate, $this->speed);
+    }
+
+    /** The same speaker at $speed (1 the server's normal pace; the audiobook's `--speed`) */
+    public function withSpeed(float $speed): self
+    {
+        return new self($this->provider, $this->model, $this->voices, $this->serverName, $this->pcmRate, $speed);
     }
 
     /**
@@ -80,7 +98,7 @@ final class Speaker
         $voice = $this->voices[$speaker === 1 ? 1 : 0];
         if (!$this->pcm) {
             try {
-                return $this->provider->speech($text, $this->model, $voice, 'wav');
+                return $this->provider->speech($text, $this->model, $voice, 'wav', $this->speed);
             } catch (AiException $e) {
                 // Only a refusal of the request itself is answered by asking for another format; if
                 // that fails too, the second refusal is the one told: it is the server's last word
@@ -88,7 +106,7 @@ final class Speaker
                     throw $e;
                 }
                 try {
-                    $wav = Wav::fromPcm($this->provider->speech($text, $this->model, $voice, 'pcm'), $this->pcmRate);
+                    $wav = Wav::fromPcm($this->provider->speech($text, $this->model, $voice, 'pcm', $this->speed), $this->pcmRate);
                 } catch (AiException $second) {
                     throw $second;
                 }
@@ -98,6 +116,6 @@ final class Speaker
             }
         }
 
-        return Wav::fromPcm($this->provider->speech($text, $this->model, $voice, 'pcm'), $this->pcmRate);
+        return Wav::fromPcm($this->provider->speech($text, $this->model, $voice, 'pcm', $this->speed), $this->pcmRate);
     }
 }

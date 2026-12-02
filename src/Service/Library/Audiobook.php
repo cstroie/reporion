@@ -234,7 +234,7 @@ final class Audiobook
             }
             @rmdir($dir);
         }
-        $text = 'Read aloud by ' . $speaker->model . ($speaker->voices[0] !== '' ? ', voice ' . $speaker->voices[0] : '') . ': ' . sprintf('%d:%02d', intdiv($seconds, 60), $seconds % 60) . '.';
+        $text = 'Read aloud by ' . $speaker->model . ($speaker->voices[0] !== '' ? ', voice ' . $speaker->voices[0] : '') . ($speaker->speed !== null ? ', at ' . $speaker->speed . 'x' : '') . ': ' . sprintf('%d:%02d', intdiv($seconds, 60), $seconds % 60) . '.';
         $label = $part['prompt'] === self::PROMPT ? 'Audiobook' : 'Audiobook, ' . $part['title'];
         $kept = $this->analyses->save($part['of'], $part['prompt'], $label, $text, $by, $speaker->serverName, ['audio' => $file + ['seconds' => $seconds, 'turns' => \count($lines), 'text_sha' => self::textSha($part['text']), 'part' => $part['title']]]);
         if ($kept === null) {
