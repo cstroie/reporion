@@ -82,7 +82,7 @@ final class AudiobookTest extends HttpTestCase
         $speech = $this->server->speech();
         self::assertSame(['Chapter 2.', 'Later.', 'The second chapter.'], array_column($speech, 'input'), 'the title, then the text: no repeated heading, citation or reference list');
         self::assertSame(['narrator', 'narrator', 'narrator'], array_column($speech, 'voice'));
-        self::assertSame([0.9, 0.9, 0.9], array_column($speech, 'speed'), 'a little slower than normal by default');
+        self::assertSame([0.85, 0.85, 0.85], array_column($speech, 'speed'), 'a little slower than normal by default');
         $kept = $this->storage()->read('library:book2024:02-later:audiobook');
         self::assertSame('wav', $kept->frontmatter['audio']['ext']);
         self::assertSame(Audiobook::PROMPT, $kept->frontmatter['analysis']['prompt']);

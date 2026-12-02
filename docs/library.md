@@ -571,7 +571,7 @@ frontmatter `audio`, the file in `data/sources/` beside the overviews'), written
 A chapter whose audio was made from its current text is skipped, so a stopped run is run again;
 `--force` reads it again, `--chapters=1-5,8` picks, `--voice=` sets the narrator (1 or 2: a voice of the
 overview's list; or a name the server knows, `af_heart`; default 1), `--speed=` the pace (0.5–2, sent as
-`speed`; default 0.9, a little slower than the voice's normal), `--dry-run` lists the chapters and an estimate of their length. A
+`speed`; default 0.85, a little slower than the voice's normal), `--dry-run` lists the chapters and an estimate of their length. A
 failing chapter stops the run (exit 1). Audited `page.save` per chapter and `library.audiobook`
 per run, with `on_behalf_of`. Run it in screen/tmux: a book is hours of speech.
 

@@ -26,7 +26,7 @@ use Reporion\Support\SpokenText;
 final class LibraryAudiobookCommand implements CommandInterface
 {
     /** The narrator's pace unless --speed says otherwise: a little slower than a voice's normal, for listening at length */
-    public const SPEED = 0.9;
+    public const SPEED = 0.85;
 
     public function __construct(
         private readonly Audiobook $audiobook,
