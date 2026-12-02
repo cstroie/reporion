@@ -1021,7 +1021,7 @@
   el.signin.addEventListener('submit', function (event) {
     event.preventDefault();
     var form = new FormData(el.signin);
-    api('POST', '/session', { username: String(form.get('username') || ''), password: String(form.get('password') || '') }).then(function (r) {
+    api('POST', '/session', { username: String(form.get('username') || ''), password: String(form.get('password') || ''), remember: true }).then(function (r) {
       if (r.status !== 200 || !r.data) { notice('error', t('auth.invalid'), false); return null; }
       el.signin.reset();
       state.online = true;

@@ -175,4 +175,40 @@ final class SessionTest extends TestCase
         self::assertStringContainsString('reporion=;', $header);
         self::assertStringContainsString('Max-Age=0', $header);
     }
+
+    public function testARememberedSignInIsAPersistentCookie(): void
+    {
+        $session = new Session('secret', 'reporion', 3600, new InMemoryUserStore(), rememberSeconds: 2592000);
+
+        self::assertStringContainsString('; Max-Age=2592000', $session->loginCookieHeader('alice', true, true));
+        self::assertStringNotContainsString('Max-Age', $session->loginCookieHeader('alice', true));
+    }
+
+    public function testARememberedCookieOutlivesTheSessionLifetime(): void
+    {
+        $users = new InMemoryUserStore();
+        $users->put(new User('alice', 'x', false, [], true, 'now', 'now'));
+        $session = new Session('secret', 'reporion', 3600, $users, rememberSeconds: 2592000);
+        $payload = json_decode((string) base64_decode(strtr(explode('.', $session->issue('alice', true))[0], '-_', '+/')), true);
+
+        self::assertTrue($payload['rem']);
+        self::assertGreaterThan(time() + 2592000 - 60, $payload['exp']);
+    }
+
+    public function testARememberedCookiePastHalfItsLifeIsRenewed(): void
+    {
+        $users = new InMemoryUserStore();
+        $users->put(new User('alice', 'x', false, [], true, 'now', 'now'));
+        $short = new Session('secret', 'reporion', 3600, $users, rememberSeconds: 100);
+        $long = new Session('secret', 'reporion', 3600, $users, rememberSeconds: 1000);
+
+        $fresh = new Request('GET', '/x', cookies: ['reporion' => $long->issue('alice', true)]);
+        self::assertNull($long->renewCookieHeader($fresh));
+
+        $aging = new Request('GET', '/x', cookies: ['reporion' => $short->issue('alice', true)]);
+        self::assertStringContainsString('; Max-Age=1000', (string) $long->renewCookieHeader($aging));
+
+        $plain = new Request('GET', '/x', cookies: ['reporion' => $short->issue('alice')]);
+        self::assertNull($long->renewCookieHeader($plain));
+    }
 }

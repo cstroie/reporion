@@ -112,8 +112,9 @@ final class AuthController
             return ApiResponse::error(401, 'invalid_credentials', t('auth.invalid'));
         }
 
+        // `remember`: the installed notes app keeps its sign-in (a persistent cookie)
         return ApiResponse::json(['data' => self::account($user)])
-            ->withHeader('Set-Cookie', $this->session->loginCookieHeader($user->username, $request->secure));
+            ->withHeader('Set-Cookie', $this->session->loginCookieHeader($user->username, $request->secure, ($fields['remember'] ?? false) === true));
     }
 
     /** GET /api/v1/session -> 200 { data: account } for the signed-in caller, else 401 not_signed_in */
@@ -123,7 +124,10 @@ final class AuthController
             return ApiResponse::error(401, 'not_signed_in', t('auth.signed_out'));
         }
 
-        return ApiResponse::json(['data' => self::account($principal)]);
+        $response = ApiResponse::json(['data' => self::account($principal)]);
+        $renew = $this->session->renewCookieHeader($request);
+
+        return $renew !== null ? $response->withHeader('Set-Cookie', $renew) : $response;
     }
 
     /** DELETE /api/v1/session -> 204, the session cookie cleared */

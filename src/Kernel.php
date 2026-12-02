@@ -211,7 +211,7 @@ final class Kernel
      */
     private const DEFAULTS = [
         'site' => ['title' => 'Reporion', 'tagline' => 'Imaging reports', 'base_url' => '', 'home_page' => 'site:home'],
-        'auth' => ['session_name' => 'reporion', 'session_lifetime' => 86400],
+        'auth' => ['session_name' => 'reporion', 'session_lifetime' => 86400, 'remember_lifetime' => 2592000],
         'pages' => ['trash_purge_days' => 30],
         'accession' => ['pattern' => '{SITE}-{MOD}-{yy}-{seq}', 'seq_pad' => 4],
         'media' => ['max_bytes' => 8388608],
@@ -591,6 +591,7 @@ final class Kernel
             $apiTokens = new ApiTokens($users),
             $throttle,
             $audit,
+            (int) $config['auth']['remember_lifetime'],
         );
 
         $trashPurgeDays = (int) $config['pages']['trash_purge_days'];

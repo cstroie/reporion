@@ -39,6 +39,8 @@ final class Session
         // Bad bearer tokens are counted per address and audited (D56 hardening)
         private readonly ?Throttle $throttle = null,
         private readonly ?AuditLog $audit = null,
+        // A remembered sign-in (the notes app, D55): a persistent cookie, renewed while in use
+        private readonly int $rememberSeconds = 2592000,
     ) {
     }
 
@@ -172,7 +174,7 @@ final class Session
     /**
      * The signed cookie value to set after a successful login.
      */
-    public function issue(string $username): string
+    public function issue(string $username, bool $remember = false): string
     {
         // An empty key is a key everyone knows: refuse to sign rather than
         // hand out a cookie anyone could have minted.
@@ -180,7 +182,10 @@ final class Session
             throw new SessionSecretMissingException();
         }
 
-        $payload = (string) json_encode(['username' => $username, 'exp' => time() + $this->lifetimeSeconds], JSON_THROW_ON_ERROR);
+        $claims = $remember
+            ? ['username' => $username, 'exp' => time() + $this->rememberSeconds, 'rem' => true]
+            : ['username' => $username, 'exp' => time() + $this->lifetimeSeconds];
+        $payload = (string) json_encode($claims, JSON_THROW_ON_ERROR);
         $encodedPayload = self::base64UrlEncode($payload);
         $signature = self::base64UrlEncode(hash_hmac('sha256', $encodedPayload, $this->secret, true));
 
@@ -191,16 +196,37 @@ final class Session
      * Set-Cookie header value for a successful login: HttpOnly + SameSite=Lax
      * (D35). No Max-Age or Expires: a browser session cookie, dropped when the
      * browser closes; the token's signed `exp` still ends it after the lifetime.
+     * A remembered sign-in (the notes app) instead persists for
+     * `auth.remember_lifetime` (Max-Age): an installed app's process is
+     * killed often, and a session cookie would go with it.
      *
      * Secure when the request arrived over HTTPS (Request::$secure. HTTPS
      * or X-Forwarded-Proto from the TLS proxy), never from config: a wrong
      * config value must not lock plain-http users out of signing in.
      */
-    public function loginCookieHeader(string $username, bool $secure = false): string
+    public function loginCookieHeader(string $username, bool $secure = false, bool $remember = false): string
     {
-        $value = rawurlencode($this->issue($username));
+        $value = rawurlencode($this->issue($username, $remember));
 
-        return "{$this->cookieName}={$value}; Path=/; HttpOnly; SameSite=Lax" . ($secure ? '; Secure' : '');
+        return "{$this->cookieName}={$value}; Path=/; HttpOnly; SameSite=Lax"
+            . ($remember ? '; Max-Age=' . $this->rememberSeconds : '')
+            . ($secure ? '; Secure' : '');
+    }
+
+    /**
+     * A fresh remembered cookie when the request's own is a remembered one
+     * past half its life (sliding renewal), else null: an app in use stays
+     * signed in. Only the signed `rem` claim decides, never the client.
+     */
+    public function renewCookieHeader(Request $request): ?string
+    {
+        $cookie = $request->cookie($this->cookieName);
+        $payload = $cookie !== null ? $this->verifiedPayload($cookie) : null;
+        if ($payload === null || ($payload['rem'] ?? false) !== true || $payload['exp'] - time() > intdiv($this->rememberSeconds, 2)) {
+            return null;
+        }
+
+        return $this->loginCookieHeader($payload['username'], $request->secure, true);
     }
 
     /**
@@ -212,6 +238,12 @@ final class Session
     }
 
     private function verifiedUsername(string $cookie): ?string
+    {
+        return $this->verifiedPayload($cookie)['username'] ?? null;
+    }
+
+    /** @return array{username: string, exp: int, rem?: mixed}|null */
+    private function verifiedPayload(string $cookie): ?array
     {
         $parts = explode('.', $cookie, 2);
         if (\count($parts) !== 2) {
@@ -238,7 +270,7 @@ final class Session
             return null;
         }
 
-        return $payload['username'];
+        return $payload;
     }
 
     private function hasSecret(): bool
