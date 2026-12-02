@@ -18,10 +18,11 @@ final class Wav
 {
     /**
      * @param list<string> $files
+     * @param array<int, float> $after a longer silence after the file of that index
      *
      * @throws InvalidArgumentException a file that is not PCM WAV, or formats that differ
      */
-    public static function join(array $files, float $gapSeconds = 0.35): string
+    public static function join(array $files, float $gapSeconds = 0.35, array $after = []): string
     {
         $format = null;
         $data = [];
@@ -38,8 +39,13 @@ final class Wav
         }
         ['channels' => $channels, 'rate' => $rate, 'bits' => $bits] = $format;
         $block = $channels * intdiv($bits, 8);
-        $gap = str_repeat("\0", (int) round($gapSeconds * $rate) * $block);
-        $pcm = implode($gap, $data);
+        $pcm = '';
+        foreach ($data as $i => $chunk) {
+            if ($i > 0) {
+                $pcm .= str_repeat("\0", (int) round(($after[$i - 1] ?? $gapSeconds) * $rate) * $block);
+            }
+            $pcm .= $chunk;
+        }
 
         return 'RIFF' . pack('V', 36 + \strlen($pcm)) . 'WAVE'
             . 'fmt ' . pack('VvvVVvv', 16, 1, $channels, $rate, $rate * $block, $block, $bits)

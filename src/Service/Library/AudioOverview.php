@@ -57,17 +57,21 @@ final class AudioOverview
         foreach ($turns as $turn) {
             $text = $this->assistant->speechText($turn['text']);
             if ($text !== '') {
-                $lines[] = ['speaker' => $turn['speaker'], 'text' => $text];
+                $lines[] = ['speaker' => $turn['speaker'], 'text' => $text, 'pause' => $turn['pause']];
             }
         }
         $wavs = [];
+        $pauses = [];
         foreach ($lines as $i => $line) {
             $progress($i + 1, \count($lines));
             @set_time_limit(300);
             $wavs[] = $this->speaker->speak($line['text'], $line['speaker']);
+            if ($line['pause']) {
+                $pauses[$i] = 1.2;
+            }
         }
         try {
-            $wav = Wav::join($wavs);
+            $wav = Wav::join($wavs, 0.35, $pauses);
             $seconds = (int) round(Wav::seconds($wav));
         } catch (\InvalidArgumentException $e) {
             throw new AiException('provider_error', 'The speech server did not answer with PCM WAV audio of one format', null, $e->getMessage());

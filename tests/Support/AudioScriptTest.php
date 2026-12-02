@@ -28,6 +28,15 @@ final class AudioScriptTest extends TestCase
         self::assertTrue(AudioScript::turns(str_repeat("A: One.\nB: Two.\n", AudioScript::MAX_TURNS))['cut']);
     }
 
+    public function testAPauseKeepsTheIntroductionApartFromTheFirstQuestion(): void
+    {
+        $turns = AudioScript::turns("A: Today, an article.\n[pause]\nA: What did they ask?\nB: Whether it works.\nA: Thanks.")['turns'];
+
+        self::assertSame([0, 0, 1, 0], array_column($turns, 'speaker'));
+        self::assertSame([true, false, false, false], array_column($turns, 'pause'));
+        self::assertSame('What did they ask?', $turns[1]['text']);
+    }
+
     public function testWavsAreJoinedUnderOneHeaderAndOtherFormatsRefused(): void
     {
         $wav = static fn (int $channels, int $samples): string => 'RIFF' . pack('V', 36 + $samples * 2 * $channels) . 'WAVE'
@@ -40,6 +49,7 @@ final class AudioScriptTest extends TestCase
         self::assertSame(44 + (800 + 4000 + 400) * 2, \strlen($joined), 'the two and half a second of silence');
         self::assertSame(\strlen($joined) - 8, unpack('V', substr($joined, 4, 4))[1]);
         self::assertEqualsWithDelta(0.65, Wav::seconds($joined), 0.001);
+        self::assertEqualsWithDelta(1.15, Wav::seconds(Wav::join([$wav(1, 800), $wav(1, 400)], 0.5, [0 => 1.0])), 0.001, 'a longer pause after the first');
         $this->expectException(\InvalidArgumentException::class);
         Wav::join([$wav(1, 10), $wav(2, 10)]);
     }

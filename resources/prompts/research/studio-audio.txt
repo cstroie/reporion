@@ -3,13 +3,22 @@ You are writing the script of a short spoken overview of the subject of the note
 The sources (each article whole, or notes made of it; the notebook's own text has kind="notebook"):
 {sources}
 
-Write the script as lines, one turn a line, each starting with the host who speaks:
+Write the script as lines, one turn a line, each starting with the host who speaks, in this order:
 
-A: …
-B: …
+A: (the introduction: what the episode is about, in two or three sentences)
+[pause]
+A: (the first question)
+B: (the answer)
+A: (the next question, or a short follow-up on the answer)
+B: (the answer)
+…
+A: (the conclusion: the two or three things to remember)
 
 Rules:
-- Two hosts: A leads and explains, B asks what a listener would ask and sums up. Natural speech, short sentences, no lists, no headings, no markdown, no citations or reference numbers: it is read aloud.
+- Two hosts. A introduces, asks and concludes; B knows the subject and answers. A never explains, B never asks.
+- The line [pause] comes once, right after the introduction, and nowhere else.
+- Each question asks one thing a listener would wonder, building on the answer before. Each answer is two to five short sentences.
+- Natural speech, short sentences, no lists, no headings, no markdown, no stage directions, no citations or reference numbers: it is read aloud.
 - Cover what matters most: what it is, how it looks on imaging, how it is classified, what it is told apart from, the pitfalls, what to recommend. Name a study by its first author when a finding is its own ("in Abel's cohort").
 - Only what the sources say; figures exactly as they give them, written as they are spoken.
 - Spell out an abbreviation the first time it is used.
