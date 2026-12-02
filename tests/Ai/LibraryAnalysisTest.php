@@ -118,10 +118,10 @@ final class LibraryAnalysisTest extends HttpTestCase
         $data = json_decode($this->analyze('editor', 'library:short2024', ['task' => 'audio'])->body, true)['data'];
 
         $speech = $this->server->speech();
-        self::assertSame(['host-a', 'host-b', 'host-a'], array_column($speech, 'voice'));
+        self::assertSame(['host-a', 'host-a', 'host-b', 'host-a'], array_column($speech, 'voice'));
         self::assertSame([], $data['notices']);
         $kept = $this->storage()->read('library:short2024:source-audio');
-        self::assertSame(['wav', 3], [$kept->frontmatter['audio']['ext'], $kept->frontmatter['audio']['turns']]);
+        self::assertSame(['wav', 4], [$kept->frontmatter['audio']['ext'], $kept->frontmatter['audio']['turns']]);
         self::assertSame('/library/audio/' . $kept->pid, $data['audio']['href']);
         self::assertSame(200, Kernel::boot($this->config)->handle(new Request('GET', '/library/audio/' . $kept->pid, cookies: ['reporion' => $cookie]))->status);
         $page = $view();

@@ -247,7 +247,7 @@ if (str_contains($sent, 'STUDIO-ROW')) {
     $model = 'studio-audio';
 }
 $chunks = match ($model) {
-    'studio-audio' => ["A: Today, white matter lesions.\n", "B: How are they **graded** [@abel2020]?\n", "B: And in whom?\n", "A: From 0 to 3, in 128 patients.\n"],
+    'studio-audio' => ["A: Today, white matter lesions.\n[pause]\n", "A: How are they **graded** [@abel2020], and in whom?\n", "B: From 0 to 3, in 128 patients.\n", "A: So: three grades.\n"],
     'studio-cards' => ["Q: What grades does Fazekas give?\nA: 0 to 3 [@abel2020, p. 4]\n\n", "Q: Where?\nA: Deep white matter.\n"],
     'studio-row' => ["1. Prospective | cohort [@abel2020, p. 4] [@ghost2000]\n", "2. 128\n"],
     'studio-template' => ["```markdown\n# Art: Substanța albă\n## IRM cerebral\n### Tehnica\nSecvențe [T2 / FLAIR] [@abel2020].\n```\n", "=== checklist ===\n", "# Leziuni\n- Grad Fazekas | fazekas, grad\n", "Număr de leziuni\n"],

@@ -173,12 +173,12 @@ final class StudioTest extends HttpTestCase
         $data = $this->data($this->studio('writer', ['path' => 'wiki:notebook', 'task' => 'audio']));
 
         $speech = $this->server->speech();
-        self::assertSame(['host-a', 'host-b', 'host-a'], array_column($speech, 'voice'), 'one request a turn, a host\'s turns joined');
-        self::assertSame('How are they graded? And in whom?', $speech[1]['input'], 'no citation, no markdown read aloud');
+        self::assertSame(['host-a', 'host-a', 'host-b', 'host-a'], array_column($speech, 'voice'), 'one request a turn: the introduction, A\'s questions joined, B\'s answer, A\'s conclusion');
+        self::assertSame('How are they graded, and in whom?', $speech[1]['input'], 'no citation, no markdown read aloud');
         self::assertSame(['tts-test', 'wav'], [$speech[0]['model'], $speech[0]['response_format']]);
         self::assertSame([], $data['notices']);
         $kept = $this->storage()->read('wiki:notebook:studio-audio');
-        self::assertSame(['wav', 3, 1], [$kept->frontmatter['audio']['ext'], $kept->frontmatter['audio']['turns'], $kept->frontmatter['audio']['seconds']], 'three turns and two gaps: about a second');
+        self::assertSame(['wav', 4, 2], [$kept->frontmatter['audio']['ext'], $kept->frontmatter['audio']['turns'], $kept->frontmatter['audio']['seconds']], 'four turns, two gaps and the pause after the introduction: about two seconds');
         self::assertSame('/library/audio/' . $kept->pid, $data['audio']['href']);
 
         $get = fn (?string $user, string $range = ''): Response => Kernel::boot($this->config)->handle(new Request('GET', '/library/audio/' . $kept->pid, cookies: $user === null ? [] : ['reporion' => $this->cookie($user)], range: $range));
@@ -241,9 +241,9 @@ final class StudioTest extends HttpTestCase
 
         self::assertSame([], $data['notices']);
         $formats = array_column($this->server->speech(), 'response_format');
-        self::assertSame(['wav', 'pcm', 'pcm', 'pcm'], $formats, 'wav refused once, then pcm for every turn');
+        self::assertSame(['wav', 'pcm', 'pcm', 'pcm', 'pcm'], $formats, 'wav refused once, then pcm for every turn');
         $kept = $this->storage()->read('wiki:notebook:studio-audio');
-        self::assertSame(['wav', 3], [$kept->frontmatter['audio']['ext'], $kept->frontmatter['audio']['turns']]);
+        self::assertSame(['wav', 4], [$kept->frontmatter['audio']['ext'], $kept->frontmatter['audio']['turns']]);
     }
 
     public function testTheAudioIsReadAloudAgainFromTheKeptScript(): void
@@ -267,7 +267,7 @@ final class StudioTest extends HttpTestCase
         $data = $this->data($audioAgain('writer'));
         $kept = $this->storage()->read('wiki:notebook:studio-audio');
         self::assertSame($before->rev + 1, $kept->rev);
-        self::assertSame(['wav', 3], [$kept->frontmatter['audio']['ext'], $kept->frontmatter['audio']['turns']]);
+        self::assertSame(['wav', 4], [$kept->frontmatter['audio']['ext'], $kept->frontmatter['audio']['turns']]);
         self::assertSame('/library/audio/' . $kept->pid, $data['audio']['href']);
         self::assertSame($before->body, $kept->body, 'the script is not asked for again');
         self::assertSame($before->frontmatter['analysis'], $kept->frontmatter['analysis']);
