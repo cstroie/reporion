@@ -260,6 +260,16 @@ final class Application
             // A book is read for as long as it takes (30 minutes a tool)
             return new LibraryBookCommand(new \Reporion\Service\Library\Book($storage, new \Reporion\Service\Library\Extractor((string) $config['paths']['data'] . '/tmp', $tools, 1800), Kernel::libraryNamespace($config)), $audit());
         });
+        $app->register('library:audiobook', LibraryAudiobookCommand::class, static function () use ($indexAndStorage, $audit, $config): CommandInterface {
+            [$storage, $index] = $indexAndStorage();
+            $ffmpeg = \is_string($config['library']['tools']['ffmpeg'] ?? null) ? $config['library']['tools']['ffmpeg'] : 'ffmpeg';
+
+            return new LibraryAudiobookCommand(
+                new \Reporion\Service\Library\Audiobook($storage, $index, new \Reporion\Service\Library\Analyses($storage, $index), Kernel::libraryNamespace($config), (string) $config['paths']['data'] . '/tmp', $ffmpeg),
+                \Reporion\Service\Ai\Speaker::fromConfig($config),
+                $audit(),
+            );
+        });
         $app->register('library:duplicates', LibraryDuplicatesCommand::class, static function () use ($indexAndStorage, $audit, $config): CommandInterface {
             [$storage, $index] = $indexAndStorage();
 

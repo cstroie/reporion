@@ -108,6 +108,7 @@ $savedLabels = [];
 foreach (\Reporion\Service\Library\SourceAnalysis::TASKS as $savedTask => $savedPrompt) {
     $savedLabels[$savedPrompt] = t('library.ai.' . $savedTask);
 }
+$savedLabels[\Reporion\Service\Library\Audiobook::PROMPT] = t('library.ai.audiobook');
 $savedCanSpeak = $source['canSpeak'] ?? false;
 $savedSpeakPath = $source['path'];
 include __DIR__ . '/saved-analyses.php';

@@ -64,6 +64,12 @@ final class Speaker
         return new self(new OpenAiCompatibleProvider($server, new EgressGuard()), $model, $voices, $server->serverName, $rate >= 8000 && $rate <= 96000 ? $rate : self::PCM_RATE);
     }
 
+    /** The same speaker with $voice for both hosts (the audiobook's narrator, `--voice`) */
+    public function withVoice(string $voice): self
+    {
+        return new self($this->provider, $this->model, [$voice, $voice], $this->serverName, $this->pcmRate);
+    }
+
     /**
      * $text, already safe to send (Context::speechText()), spoken by host $speaker (0 or 1), as WAV
      *

@@ -73,11 +73,13 @@ final class Wav
     }
 
     /**
+     * A PCM WAV's format and its samples (the audiobook writes them to a file as they come)
+     *
      * @return array{0: array{channels: int, rate: int, bits: int}, 1: string}
      *
      * @throws InvalidArgumentException
      */
-    private static function read(string $file): array
+    public static function read(string $file): array
     {
         if (\strlen($file) < 12 || substr($file, 0, 4) !== 'RIFF' || substr($file, 8, 4) !== 'WAVE') {
             throw new InvalidArgumentException('Not a WAV file');

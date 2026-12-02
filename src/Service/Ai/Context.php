@@ -613,6 +613,17 @@ final class Context
      */
     public function speechText(string $line): string
     {
+        return self::speakable($line);
+    }
+
+    /**
+     * speechText() without an instance (the audiobook's CLI): de-identified, citations and markup
+     * dropped, refused when an identifier is left
+     *
+     * @throws AiException identifier_leak
+     */
+    public static function speakable(string $line): string
+    {
         $redactor = new Redactor();
         $text = trim(Redactor::scrubContacts($redactor->redact($line)));
         $text = trim((string) preg_replace(['/\[@[^\]]*\]/u', '/[*_`#<>]+/u', '/\s+/u', '/\s+([.,;:!?])/u'], ['', '', ' ', '$1'], $text));

@@ -552,6 +552,24 @@ which both the word search (weighted) and the vectors use; a hit in a book is wi
 section, read in order, so a question about a pathology or an examination gets the book's whole
 part on it.
 
+### The audiobook (2026-12-02)
+
+`bin/reporion library:audiobook <key>` reads a book's chapters aloud, word for word, with the
+speech model of Admin → AI → Audio overview (Kokoro, OpenAI's, any `/audio/speech` server);
+given a single source's key, that source alone. Nothing goes to the assistant: each chapter is
+its number and title, a pause, then its text (`Support\SpokenText`: headings read as sentences,
+no tables, code, images, citations, numeric references, URLs or reference list), sent in pieces
+of at most 2000 characters, each made safe first (`Context::speakable()`, as the overview's lines).
+The pieces are written to one WAV in `data/tmp/` as they come, encoded to MP3 by ffmpeg (WAV
+without it), and kept as the analysis `{chapter}:audiobook` (`Service\Library\Audiobook`;
+frontmatter `audio`, the file in `data/sources/` beside the overviews'), written as
+`system:librarian` (D41) and played in the chapter's *Saved* card (`GET /library/audio/{pid}`).
+A chapter whose audio was made from its current text is skipped, so a stopped run is run again;
+`--force` reads it again, `--chapters=1-5,8` picks, `--voice=` sets the narrator (default: the
+overview's first voice), `--dry-run` lists the chapters and an estimate of their length. A
+failing chapter stops the run (exit 1). Audited `page.save` per chapter and `library.audiobook`
+per run, with `on_behalf_of`. Run it in screen/tmux: a book is hours of speech.
+
 ## How it is built
 
 On a `feat/library` branch in a worktree (`~/.claude/worktrees/library`), checked on a throwaway

@@ -2525,6 +2525,7 @@ return [
     'library.ai.questions'     => 'Questions it answers',
     'library.ai.flashcards'    => 'Flashcards',
     'library.ai.audio'         => 'Audio overview',
+    'library.ai.audiobook'     => 'Audiobook',
     'library.ai.from_abstract' => 'Made from the article\'s abstract.',
     'library.abstract.title'   => 'Abstract',
     'library.abstract.from_record' => 'from the record (PubMed, CrossRef or an import)',
