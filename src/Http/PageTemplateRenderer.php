@@ -115,6 +115,8 @@ final class PageTemplateRenderer
         ];
 
         $vars['headChildren'] = $currentRev === null ? $this->headChildren($record, $principal, $request->basePath) : null;
+        // The page read aloud (library:audiobook, 2026-12-02): a library source's plays in its Saved card
+        $vars['audiobook'] = $currentRev === null && $principal !== null && !LibrarySource::isSource($record->frontmatter) ? ($this->analyses?->audiobook($record, $principal) ?? []) : [];
         if (($vars['headChildren']['mode'] ?? null) === 'chapters') {
             $vars['toc'] = [...$vars['toc'], ...$vars['headChildren']['toc']];
         }

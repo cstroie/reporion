@@ -570,6 +570,14 @@ overview's first voice), `--dry-run` lists the chapters and an estimate of their
 failing chapter stops the run (exit 1). Audited `page.save` per chapter and `library.audiobook`
 per run, with `on_behalf_of`. Run it in screen/tmux: a book is hours of speech.
 
+Any other page is read by its path (`library:audiobook docs:novellas:noise-floor`, owner
+2026-12-02): by its `##` sections when it has two or more, each its own file
+`{page}:audiobook-{nn}` (the text before the first, under the page title, is `-00`), else whole as
+`{page}:audiobook`. A part is read again only when its own text changed (`audio.text_sha`).
+Never a report or a page with a `patient` block. The parts play under the page's text, in order,
+each running on to the next (`templates/partials/audiobook.php`, `assets/js/audiobook.js`,
+`Analyses::audiobook()`); they are hidden from the page's children like every analysis.
+
 ## How it is built
 
 On a `feat/library` branch in a worktree (`~/.claude/worktrees/library`), checked on a throwaway

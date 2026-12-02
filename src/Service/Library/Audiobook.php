@@ -18,12 +18,14 @@ use Reporion\Service\Backup\ProcessRun;
 use Reporion\Storage\PageRecord;
 use Reporion\Storage\StorageInterface;
 use Reporion\Support\LibrarySource;
+use Reporion\Support\PageTitle;
+use Reporion\Support\ReportPath;
 use Reporion\Support\SpokenText;
 use Reporion\Support\Wav;
 
 /**
  * The audiobook (2026-12-02, `bin/reporion library:audiobook`): a library book's chapters (D68),
- * or one source, read aloud word for word by the speech model of Admin → AI (Speaker), no
+ * one source, or any page by its `##` sections (parts()), read aloud word for word by the speech model of Admin → AI (Speaker), no
  * assistant, no script. Each chapter: its title, a pause, then its text (SpokenText: no tables,
  * citations or reference list), a request a piece, every piece made safe first
  * (Context::speakable(), as the audio overview's lines), written to a WAV in a private temp dir as
@@ -59,77 +61,150 @@ final class Audiobook
     }
 
     /**
-     * The pages to read for `library:{key}`: a book's chapters in their order, else the source alone
+     * What is read for $target, in order: a library key (`library:{key}`: a book's chapters, else
+     * the source alone) or any other page's path, read by its `##` sections when it has two or more
+     * (2026-12-02: a novella in one page), each section its own file `{page}:audiobook-{nn}`, the
+     * text before the first a part `00` of its own. Never a report or a page with a patient.
      *
-     * @return array{head: PageRecord, book: bool, chapters: list<PageRecord>}
+     * @return array{head: PageRecord, book: bool, parts: list<array{of: PageRecord, prompt: string, title: string, text: string, n: ?int}>}
      *
-     * @throws LibraryException invalid: no library source at that key the reader reads
+     * @throws LibraryException invalid: no such page the reader reads, or one never read aloud
      */
-    public function chapters(string $key, User $reader): array
+    public function parts(string $target, User $reader): array
     {
-        $path = $this->namespace . ':' . trim($key, ': ');
-        $row = $this->index->findByPath($path, $reader);
+        $target = trim($target, ': ');
+        $path = str_contains($target, ':') ? $target : $this->namespace . ':' . $target;
+        $row = $target !== '' ? $this->index->findByPath($path, $reader) : null;
         try {
             $head = $row !== null ? $this->storage->read($path) : null;
         } catch (PageNotFoundException) {
             $head = null;
         }
-        if ($head === null || !LibrarySource::isSource($head->frontmatter) || Analyses::isAnalysis($head->frontmatter)) {
+        if ($head === null || Analyses::isAnalysis($head->frontmatter) || ReportPath::isReport($head->path) || isset($head->frontmatter['patient'])) {
             throw new LibraryException(LibraryException::INVALID);
         }
-        $isBook = (($head->frontmatter['csl'] ?? [])['type'] ?? null) === 'book' && ($head->frontmatter['children'] ?? null) === 'chapters';
-        if (!$isBook) {
-            return ['head' => $head, 'book' => false, 'chapters' => [$head]];
+        $inLibrary = str_starts_with($head->path, $this->namespace . ':');
+        if ($inLibrary && !LibrarySource::isSource($head->frontmatter)) {
+            throw new LibraryException(LibraryException::INVALID);
         }
-        $rows = array_values(array_filter(
-            $this->index->listNamespaceMeta($head->path, $reader),
-            static fn (array $r): bool => ($r['meta']['book'] ?? null) === trim($key, ': ') && !Analyses::isAnalysis($r['meta']),
-        ));
-        usort($rows, static fn (array $a, array $b): int => [(int) ($a['meta']['sort'] ?? 0), $a['path']] <=> [(int) ($b['meta']['sort'] ?? 0), $b['path']]);
-        $chapters = [];
-        foreach ($rows as $r) {
-            try {
-                $chapters[] = $this->storage->read((string) $r['path']);
-            } catch (PageNotFoundException) {
+        $whole = static fn (PageRecord $p, ?int $n): array => ['of' => $p, 'prompt' => self::PROMPT, 'title' => self::titleOf($p), 'text' => $p->body, 'n' => $n];
+        $isBook = $inLibrary && (($head->frontmatter['csl'] ?? [])['type'] ?? null) === 'book' && ($head->frontmatter['children'] ?? null) === 'chapters';
+        if ($isBook) {
+            $key = substr($head->path, \strlen($this->namespace) + 1);
+            $rows = array_values(array_filter(
+                $this->index->listNamespaceMeta($head->path, $reader),
+                static fn (array $r): bool => ($r['meta']['book'] ?? null) === $key && !Analyses::isAnalysis($r['meta']),
+            ));
+            usort($rows, static fn (array $a, array $b): int => [(int) ($a['meta']['sort'] ?? 0), $a['path']] <=> [(int) ($b['meta']['sort'] ?? 0), $b['path']]);
+            $parts = [];
+            foreach ($rows as $r) {
+                try {
+                    $parts[] = $whole($this->storage->read((string) $r['path']), \count($parts) + 1);
+                } catch (PageNotFoundException) {
+                }
             }
+
+            return ['head' => $head, 'book' => true, 'parts' => $parts];
+        }
+        $sections = $inLibrary ? [] : self::sections($head->body);
+        if (\count($sections) < 2) {
+            return ['head' => $head, 'book' => false, 'parts' => [$whole($head, null)]];
+        }
+        $parts = [];
+        $intro = trim(SpokenText::of((string) preg_replace('/^#\s+.*$/m', '', $sections[0]['text'], 1)));
+        if ($sections[0]['title'] === null && $intro !== '') {
+            $parts[] = ['of' => $head, 'prompt' => self::PROMPT . '-00', 'title' => self::titleOf($head), 'text' => (string) preg_replace('/^#\s+.*$/m', '', $sections[0]['text'], 1), 'n' => null];
+        }
+        $i = 0;
+        foreach ($sections as $section) {
+            if ($section['title'] === null) {
+                continue;
+            }
+            ++$i;
+            $parts[] = ['of' => $head, 'prompt' => sprintf('%s-%02d', self::PROMPT, $i), 'title' => $section['title'], 'text' => $section['text'], 'n' => null];
         }
 
-        return ['head' => $head, 'book' => true, 'chapters' => $chapters];
+        return ['head' => $head, 'book' => true, 'parts' => $parts];
     }
 
-    /** Whether $chapter's audio is there, made from its current text */
-    public function done(PageRecord $chapter): bool
+    /**
+     * $markdown cut at its `##` headings (outside code fences): the text before the first (title
+     * null), then each heading's title and the text under it
+     *
+     * @return list<array{title: ?string, text: string}>
+     */
+    public static function sections(string $markdown): array
+    {
+        $out = [['title' => null, 'text' => '']];
+        $fence = false;
+        foreach (preg_split('/\R/u', $markdown) ?: [] as $line) {
+            if (preg_match('/^\s*(```|~~~)/', $line) === 1) {
+                $fence = !$fence;
+            }
+            if (!$fence && preg_match('/^##\s+(.+?)\s*#*\s*$/u', $line, $m) === 1) {
+                $out[] = ['title' => trim($m[1]), 'text' => ''];
+                continue;
+            }
+            $out[\count($out) - 1]['text'] .= $line . "\n";
+        }
+        if ($out[0]['text'] === '' || trim($out[0]['text']) === '') {
+            array_shift($out);
+        }
+
+        return $out;
+    }
+
+    private static function titleOf(PageRecord $page): string
+    {
+        return PageTitle::of($page->frontmatter, $page->body);
+    }
+
+    /** A part's text, as its audio records it: a change of it reads the part again */
+    private static function textSha(string $text): string
+    {
+        return substr(hash('sha256', trim($text)), 0, 16);
+    }
+
+    /**
+     * Whether $part's audio is there, made from its current text
+     *
+     * @param array{of: PageRecord, prompt: string, title: string, text: string, n: ?int} $part
+     */
+    public function done(array $part): bool
     {
         try {
-            $kept = $this->storage->read(Analyses::pathFor($chapter->path, self::PROMPT));
+            $kept = $this->storage->read(Analyses::pathFor($part['of']->path, $part['prompt']));
         } catch (PageNotFoundException) {
             return false;
         }
 
-        return \is_array($kept->frontmatter['audio'] ?? null) && (($kept->frontmatter[Analyses::KEY] ?? [])['of_sha'] ?? null) === Analyses::textSha($chapter);
+        return (($kept->frontmatter['audio'] ?? [])['text_sha'] ?? null) === self::textSha($part['text']);
     }
 
     /**
-     * What is read for $chapter: its title as the first piece, then its text in pieces
+     * What is read for $part: its number and title as the first piece, then its text in pieces
+     *
+     * @param array{of: PageRecord, prompt: string, title: string, text: string, n: ?int} $part
      *
      * @return list<string>
      */
-    public static function script(PageRecord $chapter, ?int $number): array
+    public static function script(array $part): array
     {
-        $title = \is_string($chapter->frontmatter['title'] ?? null) ? trim($chapter->frontmatter['title']) : '';
-        $body = SpokenText::of($chapter->body);
+        $title = rtrim($part['title'], '.: ');
+        $body = SpokenText::of($part['text']);
         // The page's own first heading repeats the title: read once
-        if ($title !== '' && str_starts_with(mb_strtolower($body), mb_strtolower(rtrim($title, '.:') . '.'))) {
-            $body = ltrim(mb_substr($body, mb_strlen(rtrim($title, '.:')) + 1));
+        if ($title !== '' && str_starts_with(mb_strtolower($body), mb_strtolower($title . '.'))) {
+            $body = ltrim(mb_substr($body, mb_strlen($title) + 1));
         }
-        $heading = trim(($number !== null ? $number . '. ' : '') . rtrim($title, '.:'));
+        $heading = trim(($part['n'] !== null ? $part['n'] . '. ' : '') . $title);
 
         return [...($heading !== '' ? [$heading . '.'] : []), ...SpokenText::pieces($body)];
     }
 
     /**
-     * Reads $chapter aloud and keeps it beside the chapter
+     * Reads $part aloud and keeps it beside its page
      *
+     * @param array{of: PageRecord, prompt: string, title: string, text: string, n: ?int} $part
      * @param Closure(int, int): void $progress called with (piece, pieces) before each request
      *
      * @return array{path: string, pid: string, seconds: int, pieces: int, ext: string}
@@ -137,9 +212,9 @@ final class Audiobook
      * @throws AiException identifier_leak (nothing sent), or the speech server's failure
      * @throws LibraryException no_text: nothing to read; invalid: a page at the audio's path that is not a saved analysis
      */
-    public function read(PageRecord $chapter, ?int $number, Speaker $speaker, User $by, Closure $progress): array
+    public function read(array $part, Speaker $speaker, User $by, Closure $progress): array
     {
-        $lines = array_values(array_filter(array_map(Context::speakable(...), self::script($chapter, $number)), static fn (string $l): bool => $l !== ''));
+        $lines = array_values(array_filter(array_map(Context::speakable(...), self::script($part)), static fn (string $l): bool => $l !== ''));
         if ($lines === []) {
             throw new LibraryException(LibraryException::NO_TEXT);
         }
@@ -160,7 +235,8 @@ final class Audiobook
             @rmdir($dir);
         }
         $text = 'Read aloud by ' . $speaker->model . ($speaker->voices[0] !== '' ? ', voice ' . $speaker->voices[0] : '') . ': ' . sprintf('%d:%02d', intdiv($seconds, 60), $seconds % 60) . '.';
-        $kept = $this->analyses->save($chapter, self::PROMPT, 'Audiobook', $text, $by, $speaker->serverName, ['audio' => $file + ['seconds' => $seconds, 'turns' => \count($lines)]]);
+        $label = $part['prompt'] === self::PROMPT ? 'Audiobook' : 'Audiobook, ' . $part['title'];
+        $kept = $this->analyses->save($part['of'], $part['prompt'], $label, $text, $by, $speaker->serverName, ['audio' => $file + ['seconds' => $seconds, 'turns' => \count($lines), 'text_sha' => self::textSha($part['text']), 'part' => $part['title']]]);
         if ($kept === null) {
             throw new LibraryException(LibraryException::INVALID);
         }

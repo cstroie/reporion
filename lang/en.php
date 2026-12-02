@@ -2526,6 +2526,8 @@ return [
     'library.ai.flashcards'    => 'Flashcards',
     'library.ai.audio'         => 'Audio overview',
     'library.ai.audiobook'     => 'Audiobook',
+    'audiobook.title'          => 'Listen',
+    'audiobook.help'           => 'The page read aloud (bin/reporion library:audiobook); each part plays on to the next.',
     'library.ai.from_abstract' => 'Made from the article\'s abstract.',
     'library.abstract.title'   => 'Abstract',
     'library.abstract.from_record' => 'from the record (PubMed, CrossRef or an import)',

@@ -98,10 +98,39 @@ final class AudiobookTest extends HttpTestCase
         self::assertStringContainsString('<audio controls preload="none" src="/library/audio/' . $kept->pid . '"></audio>', $view, 'played on the chapter\'s page');
     }
 
+    public function testAPageIsReadByItsSectionsAndPlayedUnderItsText(): void
+    {
+        $storage = $this->storage();
+        $storage->create('docs:novellas:tale', ['title' => 'Tale', 'visibility' => 'private'], "# TALE\n\n*A novella*\n\n---\n\n## 1. Morning\n\nThe tram is warm.\n\n## 2. Night\n\nThe glass is cold.\n", 'owner');
+        $storage->create('reports:x:260101-name', ['title' => 'R', 'visibility' => 'private'], "# R\n\n## A\n\nx\n\n## B\n\ny\n", 'owner');
+
+        [$exit, $text] = $this->exec('docs:novellas:tale');
+        self::assertSame(0, $exit, $text);
+        self::assertSame(['Tale.', 'A novella', '1. Morning.', 'The tram is warm.', '2. Night.', 'The glass is cold.'], array_column($this->server->speech(), 'input'), 'the opening, then each section: its heading, a pause, its text');
+        foreach (['audiobook-00', 'audiobook-01', 'audiobook-02'] as $part) {
+            self::assertSame('wav', $this->storage()->read('docs:novellas:tale:' . $part)->frontmatter['audio']['ext']);
+        }
+
+        [$exit] = $this->exec('docs:novellas:tale');
+        self::assertSame([0, 6], [$exit, \count($this->server->speech())], 'nothing read twice');
+        $storage->save('docs:novellas:tale', ['title' => 'Tale', 'visibility' => 'private'], "# TALE\n\n*A novella*\n\n---\n\n## 1. Morning\n\nThe tram is warm.\n\n## 2. Night\n\nThe glass is colder.\n", 1, 'owner');
+        $this->exec('docs:novellas:tale');
+        self::assertSame(['2. Night.', 'The glass is colder.'], array_column(\array_slice($this->server->speech(), 6), 'input'), 'only the section that changed');
+
+        $view = Kernel::boot($this->config)->handle(new Request('GET', '/docs:novellas:tale', cookies: ['reporion' => $this->cookie('owner')]))->body;
+        self::assertSame(3, substr_count($view, '<audio controls preload="none" src="/library/audio/'), 'a player a part');
+        self::assertStringContainsString('data-audiobook', $view);
+        self::assertStringContainsString('2. Night', $view);
+        self::assertStringNotContainsString('audiobook-01', $view, 'the parts\' pages are not listed as children');
+
+        [$exit, $text] = $this->exec('reports:x:260101-name');
+        self::assertSame([1, true], [$exit, str_contains($text, 'never a report')]);
+    }
+
     public function testNoSpeechModelOrNoSourceIsRefused(): void
     {
         [$exit, $text] = $this->exec('nosuch');
-        self::assertSame([1, true], [$exit, str_contains($text, 'No library source')]);
+        self::assertSame([1, true], [$exit, str_contains($text, 'No page to read aloud')]);
         unset($this->config['ai']['speech_server']);
         [$exit, $text] = $this->exec('book2024');
         self::assertSame([1, true], [$exit, str_contains($text, 'No speech model')]);

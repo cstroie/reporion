@@ -2662,3 +2662,5 @@ body .wk-side a.wk-row:hover, body .wk-side a.wk-row:focus-visible { color: inhe
 
 /* D65: Archive / Unarchive are one-button forms in the header's action row */
 .wk-inline-form { display: contents; }
+/* The page read aloud (templates/partials/audiobook.php) */
+.wk-audiobook-title { flex: 1 1 12rem; }

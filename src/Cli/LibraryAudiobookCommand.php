@@ -35,11 +35,11 @@ final class LibraryAudiobookCommand implements CommandInterface
     public static function help(): CommandHelp
     {
         return new CommandHelp(
-            summary: 'Reads a library book aloud, chapter by chapter, with the speech model of Admin → AI (an audiobook); or one source.',
-            usage: '<key> [--chapters=<1-5,8>] [--voice=<name>] [--force] [--actor=<username>] [--dry-run] [--json]',
+            summary: 'Reads a library book aloud, chapter by chapter, with the speech model of Admin → AI (an audiobook); or one source, or any page by its ## sections.',
+            usage: '<key|path> [--chapters=<1-5,8>] [--voice=<name>] [--force] [--actor=<username>] [--dry-run] [--json]',
             options: [
-                '<key>' => 'the citation key: library:{key}, a book\'s head page (its chapters are read) or a single source',
-                '--chapters=<list>' => 'only these chapters, by number: 3, 1-5, 1,4,7-9 (default: all)',
+                '<key|path>' => 'a citation key (library:{key}: a book\'s chapters, or the source alone), or any page\'s path (docs:novellas:x): read by its ## sections when it has two or more, each its own file; never a report or a page with a patient',
+                '--chapters=<list>' => 'only these chapters or sections, by number as --dry-run lists them: 3, 1-5, 1,4,7-9 (default: all)',
                 '--voice=<name>' => 'the narrator\'s voice (default: the first voice of Admin → AI → Audio overview)',
                 '--force' => 'read again the chapters whose audio is already there',
                 '--actor=<username>' => 'on whose behalf it runs (audit); default: cli. The revisions are system:librarian\'s (D41)',
@@ -90,27 +90,27 @@ final class LibraryAudiobookCommand implements CommandInterface
         }
         $librarian = new User(SystemActor::LIBRARIAN, '', true, [], true, '', '');
         try {
-            $found = $this->audiobook->chapters($positional[0], $librarian);
+            $found = $this->audiobook->parts($positional[0], $librarian);
         } catch (LibraryException) {
-            $output->error('No library source library:' . trim($positional[0], ': '));
+            $output->error('No page to read aloud: ' . trim($positional[0], ': ') . ' (a library key, or a page\'s path; never a report or a patient\'s page)');
 
             return 1;
         }
         if (!$json) {
-            $output->line(($dryRun ? 'Would read aloud ' : 'Reading aloud ') . $found['head']->path . ' (' . \count($found['chapters']) . ($found['book'] ? ' chapters' : ' source') . ($speaker !== null ? ', ' . $speaker->model . ($speaker->voices[0] !== '' ? ' ' . $speaker->voices[0] : '') . ' on ' . $speaker->serverName : '') . '):' . ($dryRun ? ' (dry run, nothing sent)' : ''));
+            $output->line(($dryRun ? 'Would read aloud ' : 'Reading aloud ') . $found['head']->path . ' (' . \count($found['parts']) . (\count($found['parts']) > 1 ? ' parts' : ' part') . ($speaker !== null ? ', ' . $speaker->model . ($speaker->voices[0] !== '' ? ' ' . $speaker->voices[0] : '') . ' on ' . $speaker->serverName : '') . '):' . ($dryRun ? ' (dry run, nothing sent)' : ''));
         }
 
         $results = [];
         $failed = 0;
-        foreach ($found['chapters'] as $i => $chapter) {
+        foreach ($found['parts'] as $i => $part) {
             $number = $i + 1;
             if ($only !== null && !\in_array($number, $only, true)) {
                 continue;
             }
-            $script = Audiobook::script($chapter, $found['book'] ? $number : null);
+            $script = Audiobook::script($part);
             $chars = array_sum(array_map('mb_strlen', $script));
-            $entry = ['n' => $number, 'path' => $chapter->path, 'title' => (string) ($chapter->frontmatter['title'] ?? ''), 'pieces' => \count($script), 'chars' => $chars];
-            if (!$force && $this->audiobook->done($chapter)) {
+            $entry = ['n' => $number, 'path' => $part['of']->path, 'audiobook' => $part['prompt'], 'title' => $part['title'], 'pieces' => \count($script), 'chars' => $chars];
+            if (!$force && $this->audiobook->done($part)) {
                 $entry['status'] = 'kept';
             } elseif ($dryRun || $speaker === null) {
                 $entry['status'] = 'would_read';
@@ -120,7 +120,7 @@ final class LibraryAudiobookCommand implements CommandInterface
                     $output->line(sprintf('  %2d  piece %d/%d', $number, $step, $steps));
                 };
                 try {
-                    $made = $this->audiobook->read($chapter, $found['book'] ? $number : null, $speaker, $librarian, $progress);
+                    $made = $this->audiobook->read($part, $speaker, $librarian, $progress);
                     $entry += ['status' => 'read', 'seconds' => $made['seconds'], 'ext' => $made['ext'], 'audio' => $made['path']];
                     $this->audit->record('page.save', SystemActor::LIBRARIAN, null, $made['pid'], $made['path'], null, extra: ['assisted' => Audiobook::PROMPT, 'on_behalf_of' => (string) $opts['actor']]);
                 } catch (AiException $e) {
@@ -145,7 +145,7 @@ final class LibraryAudiobookCommand implements CommandInterface
             $this->audit->record('library.audiobook', SystemActor::LIBRARIAN, null, $found['head']->pid, null, null, extra: ['chapters' => \count($results), 'on_behalf_of' => (string) $opts['actor']] + $counts);
         }
         if ($json) {
-            $output->line((string) json_encode(['head' => $found['head']->path, 'book' => $found['book'], 'dry_run' => $dryRun, 'chapters' => $results], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            $output->line((string) json_encode(['head' => $found['head']->path, 'dry_run' => $dryRun, 'chapters' => $results], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         }
 
         return $failed > 0 ? 1 : 0;

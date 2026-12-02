@@ -210,6 +210,32 @@ final class Analyses
     }
 
     /**
+     * $page's audiobook (2026-12-02, Audiobook): its parts' audio the caller reads, in order (`audiobook`,
+     * then `audiobook-00`, `-01`…), for the player under a page's text
+     *
+     * @return list<array{pid: string, title: string, seconds: int, ext: string}>
+     */
+    public function audiobook(PageRecord $page, ?User $principal): array
+    {
+        if ($this->index === null) {
+            return [];
+        }
+        $found = [];
+        foreach ($this->index->listNamespaceMeta($page->path, $principal) as $row) {
+            $analysis = $row['meta'][self::KEY] ?? null;
+            $audio = $row['meta']['audio'] ?? null;
+            if (!\is_array($analysis) || ($analysis['of'] ?? null) !== $page->pid || preg_match('/^audiobook(-\d+)?$/', (string) ($analysis['prompt'] ?? '')) !== 1
+                || !\is_array($audio) || !\in_array($audio['ext'] ?? null, ['mp3', 'wav'], true)) {
+                continue;
+            }
+            $found[(string) $analysis['prompt']] = ['pid' => (string) $row['pid'], 'title' => \is_string($audio['part'] ?? null) ? $audio['part'] : '', 'seconds' => (int) ($audio['seconds'] ?? 0), 'ext' => (string) $audio['ext']];
+        }
+        ksort($found, SORT_NATURAL);
+
+        return array_values($found);
+    }
+
+    /**
      * The saved analyses of $page the caller reads, for its card: in $order, each with its text
      *
      * @param list<string> $order the prompts, in the order the card shows them
