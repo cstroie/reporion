@@ -29,7 +29,7 @@ final class SpokenText
     /** Marks, in of()'s text, a paragraph that was a markdown heading: phrases() pauses around it */
     public const HEADING_MARK = "\x1E";
 
-    /** A fragment shorter than this is read with the next one, so it keeps its intonation */
+    /** A clause shorter than this is read with its neighbour, so it keeps its intonation; a sentence always stands alone */
     private const MIN_PHRASE = 20;
 
     /** Abbreviations whose full stop ends no sentence */
@@ -139,8 +139,8 @@ final class SpokenText
                 preg_match('/[:;—–]$/u', $f) === 1 => self::CLAUSE,
                 default => 0.0,
             };
-            if (mb_strlen($f) < self::MIN_PHRASE) {
-                // Too short to be read alone: with the phrase before it, else with the next
+            if ($pause < self::SENTENCE && mb_strlen($f) < self::MIN_PHRASE) {
+                // A short clause ("Note:", "then —") is read with the phrase before it, else the next; a short sentence ("Clean.") stands alone
                 if ($out !== [] && $out[\count($out) - 1][1] < self::SENTENCE) {
                     $out[\count($out) - 1] = [$out[\count($out) - 1][0] . ' ' . $f, $pause];
                     continue;

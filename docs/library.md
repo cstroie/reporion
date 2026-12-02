@@ -561,7 +561,7 @@ given a single source's key, that source alone. Nothing goes to the assistant: e
 no tables, code, images, citations, numeric references, URLs or reference list), sent phrase by
 phrase so the reading breathes (`SpokenText::phrases()`, 2026-12-02): cut at a paragraph, a line
 break (kept), a sentence's end, a colon or semicolon, or a spaced dash, never after an abbreviation
-or inside a number, a fragment under 20 characters read with its neighbour, at most 2000
+or inside a number, a clause under 20 characters read with its neighbour (a sentence, however short, stands alone: "Clean. Painless. Necessary."), at most 2000
 characters; each followed by a measured silence (paragraph 0.9 s, line 0.55 s, sentence 0.5 s,
 clause 0.3 s, 1.2 s before and after a heading of the text; commas are left to the model; every silence divided by `--speed`, so at 0.8 they are a quarter longer), each made safe first (`Context::speakable()`, as the
 overview's lines). About one request per sentence. The phrases are written to one WAV in `data/tmp/` as they come, encoded to MP3 by ffmpeg (WAV

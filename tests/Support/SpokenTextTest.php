@@ -29,9 +29,19 @@ final class SpokenTextTest extends TestCase
             ['text' => 'The first line of a short verse', 'pause' => SpokenText::LINE],
             ['text' => 'and the second line of the verse', 'pause' => SpokenText::PARAGRAPH],
             ['text' => 'The findings were these:', 'pause' => SpokenText::CLAUSE],
-            ['text' => 'a mass of some size; no more.', 'pause' => SpokenText::SENTENCE],
-        ], \array_slice(SpokenText::phrases($text), 0, 4), 'a short fragment ("no more.") read with the one before it is not cut');
-        self::assertSame(['text' => 'Then came the very end — quietly and slowly.', 'pause' => SpokenText::PARAGRAPH], SpokenText::phrases($text)[4], 'a short fragment after a dash is read with the phrase before it');
+            ['text' => 'a mass of some size;', 'pause' => SpokenText::CLAUSE],
+            ['text' => 'no more.', 'pause' => SpokenText::SENTENCE],
+        ], \array_slice(SpokenText::phrases($text), 0, 5), 'a short sentence ("no more.") stands alone');
+        self::assertSame([['text' => 'Then came the very end —', 'pause' => SpokenText::CLAUSE], ['text' => 'quietly and slowly.', 'pause' => SpokenText::PARAGRAPH]], \array_slice(SpokenText::phrases($text), 5), 'a spaced dash pauses');
+    }
+
+    public function testShortSentencesAreEachAPhrase(): void
+    {
+        self::assertSame([
+            ['text' => 'Clean.', 'pause' => SpokenText::SENTENCE],
+            ['text' => 'Painless.', 'pause' => SpokenText::SENTENCE],
+            ['text' => 'Necessary.', 'pause' => SpokenText::PARAGRAPH],
+        ], SpokenText::phrases('Clean. Painless. Necessary.'));
     }
 
     public function testAbbreviationsAndNumbersEndNoPhrase(): void
