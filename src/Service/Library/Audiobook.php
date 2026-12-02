@@ -196,9 +196,28 @@ final class Audiobook
         if ($title !== '' && str_starts_with(mb_strtolower($body), mb_strtolower($title . '.'))) {
             $body = ltrim(mb_substr($body, mb_strlen($title) + 1));
         }
-        $heading = trim(($part['n'] !== null ? $part['n'] . '. ' : '') . $title);
 
-        return [...($heading !== '' ? [$heading . '.'] : []), ...SpokenText::pieces($body)];
+        return [...self::heading($part), ...SpokenText::pieces($body)];
+    }
+
+    /**
+     * The heading read before $part's text, each piece followed by a pause: a number of its own,
+     * "Chapter 2." (a bare "2. The Garbage Queue" is read "to the garbage queue"), then the title
+     *
+     * @param array{title: string, n: ?int} $part
+     *
+     * @return list<string>
+     */
+    public static function heading(array $part): array
+    {
+        $title = trim(rtrim($part['title'], '.: '));
+        $number = $part['n'];
+        if (preg_match('/^(?:chapter|capitolul|cap\.?)?\s*(\d+|[IVXLC]+)\s*[.):\-–—]\s*(.+)$/iu', $title, $m) === 1) {
+            $number ??= ctype_digit($m[1]) ? (int) $m[1] : null;
+            $title = ctype_digit($m[1]) ? trim($m[2]) : $title;
+        }
+
+        return [...($number !== null ? ['Chapter ' . $number . '.'] : []), ...($title !== '' ? [$title . '.'] : [])];
     }
 
     /**
@@ -224,7 +243,7 @@ final class Audiobook
         }
         try {
             $wavPath = $dir . '/chapter.wav';
-            $seconds = $this->speakTo($wavPath, $lines, $speaker, $progress);
+            $seconds = $this->speakTo($wavPath, $lines, \count(self::heading($part)), $speaker, $progress);
             $mp3 = $this->mp3($wavPath, $dir . '/chapter.mp3');
             $ext = $mp3 !== null ? 'mp3' : 'wav';
             $file = $this->storage->storeOriginal((string) file_get_contents($mp3 ?? $wavPath), $ext);
@@ -250,7 +269,7 @@ final class Audiobook
      * @param list<string> $lines
      * @param Closure(int, int): void $progress
      */
-    private function speakTo(string $path, array $lines, Speaker $speaker, Closure $progress): int
+    private function speakTo(string $path, array $lines, int $heading, Speaker $speaker, Closure $progress): int
     {
         $out = fopen($path, 'wb');
         if ($out === false) {
@@ -274,7 +293,7 @@ final class Audiobook
                 $format ??= $fmt;
                 $block = $fmt['channels'] * intdiv($fmt['bits'], 8);
                 if ($i > 0) {
-                    $gap = str_repeat("\0", (int) round(($i === 1 ? self::TITLE_PAUSE : self::GAP) * $fmt['rate']) * $block);
+                    $gap = str_repeat("\0", (int) round(($i <= $heading ? self::TITLE_PAUSE : self::GAP) * $fmt['rate']) * $block);
                     fwrite($out, $gap);
                     $bytes += \strlen($gap);
                 }

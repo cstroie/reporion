@@ -557,7 +557,7 @@ part on it.
 `bin/reporion library:audiobook <key>` reads a book's chapters aloud, word for word, with the
 speech model of Admin → AI → Audio overview (Kokoro, OpenAI's, any `/audio/speech` server);
 given a single source's key, that source alone. Nothing goes to the assistant: each chapter is
-its number and title, a pause, then its text (`Support\SpokenText`: headings read as sentences,
+"Chapter N.", a pause, its title, a pause (a bare "2. Title" was read "to title"), then its text (`Support\SpokenText`: headings read as sentences,
 no tables, code, images, citations, numeric references, URLs or reference list), sent in pieces
 of at most 2000 characters, each made safe first (`Context::speakable()`, as the overview's lines).
 The pieces are written to one WAV in `data/tmp/` as they come, encoded to MP3 by ffmpeg (WAV
