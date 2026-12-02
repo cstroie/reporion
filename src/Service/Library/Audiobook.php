@@ -39,9 +39,8 @@ final class Audiobook
     /** The analysis prompt the audio is kept under: `{chapter}:audiobook` */
     public const PROMPT = 'audiobook';
 
-    /** Seconds of silence after the title, and between pieces */
+    /** Seconds of silence after each piece of the heading (the text's own pauses: SpokenText::phrases()) */
     private const TITLE_PAUSE = 1.2;
-    private const GAP = 0.35;
 
     /** Seconds ffmpeg may take to encode one chapter */
     private const ENCODE_SECONDS = 1800;
@@ -182,11 +181,12 @@ final class Audiobook
     }
 
     /**
-     * What is read for $part: its number and title as the first piece, then its text in pieces
+     * What is read for $part: its number and title, then its text in phrases, each with the
+     * seconds of silence after it
      *
      * @param array{of: PageRecord, prompt: string, title: string, text: string, n: ?int} $part
      *
-     * @return list<string>
+     * @return list<array{text: string, pause: float}>
      */
     public static function script(array $part): array
     {
@@ -197,7 +197,9 @@ final class Audiobook
             $body = ltrim(mb_substr($body, mb_strlen($title) + 1));
         }
 
-        return [...self::heading($part), ...SpokenText::pieces($body)];
+        $heading = array_map(static fn (string $h): array => ['text' => $h, 'pause' => self::TITLE_PAUSE], self::heading($part));
+
+        return [...$heading, ...SpokenText::phrases($body)];
     }
 
     /**
@@ -233,7 +235,15 @@ final class Audiobook
      */
     public function read(array $part, Speaker $speaker, User $by, Closure $progress): array
     {
-        $lines = array_values(array_filter(array_map(Context::speakable(...), self::script($part)), static fn (string $l): bool => $l !== ''));
+        $lines = [];
+        foreach (self::script($part) as $phrase) {
+            $spoken = Context::speakable($phrase['text']);
+            if ($spoken !== '') {
+                $lines[] = ['text' => $spoken, 'pause' => $phrase['pause']];
+            } elseif ($lines !== []) {
+                $lines[\count($lines) - 1]['pause'] = max($lines[\count($lines) - 1]['pause'], $phrase['pause']);
+            }
+        }
         if ($lines === []) {
             throw new LibraryException(LibraryException::NO_TEXT);
         }
@@ -243,7 +253,7 @@ final class Audiobook
         }
         try {
             $wavPath = $dir . '/chapter.wav';
-            $seconds = $this->speakTo($wavPath, $lines, \count(self::heading($part)), $speaker, $progress);
+            $seconds = $this->speakTo($wavPath, $lines, $speaker, $progress);
             $mp3 = $this->mp3($wavPath, $dir . '/chapter.mp3');
             $ext = $mp3 !== null ? 'mp3' : 'wav';
             $file = $this->storage->storeOriginal((string) file_get_contents($mp3 ?? $wavPath), $ext);
@@ -264,12 +274,12 @@ final class Audiobook
     }
 
     /**
-     * Each line spoken and appended to one WAV file, its header written last
+     * Each line spoken and appended to one WAV file, the silence after it between, its header written last
      *
-     * @param list<string> $lines
+     * @param list<array{text: string, pause: float}> $lines
      * @param Closure(int, int): void $progress
      */
-    private function speakTo(string $path, array $lines, int $heading, Speaker $speaker, Closure $progress): int
+    private function speakTo(string $path, array $lines, Speaker $speaker, Closure $progress): int
     {
         $out = fopen($path, 'wb');
         if ($out === false) {
@@ -283,7 +293,7 @@ final class Audiobook
                 $progress($i + 1, \count($lines));
                 @set_time_limit(300);
                 try {
-                    [$fmt, $pcm] = Wav::read($speaker->speak($line, 0));
+                    [$fmt, $pcm] = Wav::read($speaker->speak($line['text'], 0));
                 } catch (\InvalidArgumentException $e) {
                     throw new AiException('provider_error', 'The speech server did not answer with PCM WAV audio', null, $e->getMessage());
                 }
@@ -293,7 +303,7 @@ final class Audiobook
                 $format ??= $fmt;
                 $block = $fmt['channels'] * intdiv($fmt['bits'], 8);
                 if ($i > 0) {
-                    $gap = str_repeat("\0", (int) round(($i <= $heading ? self::TITLE_PAUSE : self::GAP) * $fmt['rate']) * $block);
+                    $gap = str_repeat("\0", (int) round($lines[$i - 1]['pause'] * $fmt['rate']) * $block);
                     fwrite($out, $gap);
                     $bytes += \strlen($gap);
                 }

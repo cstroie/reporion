@@ -10,12 +10,24 @@ namespace Reporion\Support;
  * A library page's markdown as the audiobook reads it aloud (2026-12-02): headings become
  * sentences of their own, links and emphasis their words, images, code, tables, citations
  * (`[@key]`), bare numeric references (`[12]`, `[3–5]`), URLs and the reference list left out;
- * then cut at sentences into pieces a speech request takes. Pure.
+ * then cut into phrases (phrases()), each with the silence read after it, so the reading breathes at line breaks and punctuation. Pure.
  */
 final class SpokenText
 {
     /** The most characters one speech request carries */
     public const MAX_CHARS = 2000;
+
+    /** Seconds of silence after a paragraph, a line, a sentence, and a clause (`:`, `;`, a spaced dash) */
+    public const PARAGRAPH = 0.9;
+    public const LINE = 0.55;
+    public const SENTENCE = 0.5;
+    public const CLAUSE = 0.3;
+
+    /** A fragment shorter than this is read with the next one, so it keeps its intonation */
+    private const MIN_PHRASE = 20;
+
+    /** Abbreviations whose full stop ends no sentence */
+    private const ABBREVIATION = '/(?:^|[\s(])(?:e\.g|i\.e|etc|vs|dr|fig|figs|nr|cf|al|approx|ca|mr|mrs|ms|prof|st|vol|no|nos|pp?|ed|eds|eq|ref|resp|sec|tab|max|min|aprox|ex|dl|dna|pag|art|alin|lit|\p{L})\.$/iu';
 
     /** Headings of a reference list: what follows them is not read */
     private const REFERENCES = '/^(references|bibliography|bibliografie|referințe|referinte|works cited|literature cited)$/iu';
@@ -49,46 +61,94 @@ final class SpokenText
         $paragraphs = preg_split('/\n\s*\n/', implode("\n", $out)) ?: [];
         $kept = [];
         foreach ($paragraphs as $p) {
-            $p = trim((string) preg_replace('/\s+/u', ' ', $p));
-            if ($p !== '') {
-                $kept[] = $p;
+            // A line break inside a paragraph is kept: it is read as a pause
+            $lines = array_filter(array_map(static fn (string $l): string => trim((string) preg_replace('/[ \t\x{00A0}]+/u', ' ', $l)), explode("\n", $p)), static fn (string $l): bool => $l !== '');
+            if ($lines !== []) {
+                $kept[] = implode("\n", $lines);
             }
         }
 
         return implode("\n\n", $kept);
     }
 
-    /** @return list<string> $text cut at paragraphs, then sentences, into pieces of at most MAX_CHARS */
-    public static function pieces(string $text): array
+    /**
+     * $text (as of() gives it) cut into phrases at paragraphs, lines, sentences, colons, semicolons
+     * and spaced dashes, each with the seconds of silence read after it; commas are left to the
+     * speech model. A short fragment is read with the next; a phrase past MAX_CHARS is cut at a space.
+     *
+     * @return list<array{text: string, pause: float}>
+     */
+    public static function phrases(string $text): array
     {
-        $pieces = [];
-        $current = '';
-        foreach (preg_split('/\n\s*\n/', $text) ?: [] as $paragraph) {
-            foreach (preg_split('/(?<=[.!?…])\s+/u', trim($paragraph)) ?: [] as $sentence) {
-                while (mb_strlen($sentence) > self::MAX_CHARS) {
-                    if ($current !== '') {
-                        $pieces[] = $current;
-                        $current = '';
+        $out = [];
+        foreach (preg_split('/\n\s*\n/', trim($text)) ?: [] as $paragraph) {
+            $lines = array_values(array_filter(array_map('trim', explode("\n", $paragraph)), static fn (string $l): bool => $l !== ''));
+            foreach ($lines as $l => $line) {
+                $phrases = self::lineFragments($line);
+                $last = \count($phrases) - 1;
+                foreach ($phrases as $i => [$fragment, $pause]) {
+                    if ($i === $last) {
+                        $pause = max($pause, $l === \count($lines) - 1 ? self::PARAGRAPH : self::LINE);
                     }
-                    $cut = mb_strrpos(mb_substr($sentence, 0, self::MAX_CHARS), ' ') ?: self::MAX_CHARS;
-                    $pieces[] = trim(mb_substr($sentence, 0, $cut));
-                    $sentence = trim(mb_substr($sentence, $cut));
+                    foreach (self::cut($fragment) as $piece) {
+                        $out[] = ['text' => $piece, 'pause' => 0.0];
+                    }
+                    $out[\count($out) - 1]['pause'] = $pause;
                 }
-                if ($sentence === '') {
-                    continue;
-                }
-                if ($current !== '' && mb_strlen($current) + 1 + mb_strlen($sentence) > self::MAX_CHARS) {
-                    $pieces[] = $current;
-                    $current = '';
-                }
-                $current = $current === '' ? $sentence : $current . ' ' . $sentence;
             }
         }
-        if ($current !== '') {
-            $pieces[] = $current;
+
+        return $out;
+    }
+
+    /** @return list<array{0: string, 1: float}> one line's fragments, short ones joined to the next */
+    private static function lineFragments(string $line): array
+    {
+        // Cut after a sentence's end, a colon or semicolon, or a spaced dash (kept: read as a clause)
+        $raw = array_values(array_filter(preg_split('/(?<=[.!?…:;]|[.!?…]["\'”»)\]]|\s[—–])\s+/u', $line) ?: [], static fn (string $f): bool => $f !== ''));
+        $out = [];
+        $carry = '';
+        foreach ($raw as $i => $f) {
+            $f = $carry === '' ? $f : $carry . $f;
+            $carry = '';
+            $isLast = $i === \count($raw) - 1;
+            if (!$isLast && preg_match(self::ABBREVIATION, $f) === 1) {
+                $carry = $f . ' ';
+                continue;
+            }
+            $pause = match (true) {
+                preg_match('/[.!?…]["\'”»)\]]?$/u', $f) === 1 => self::SENTENCE,
+                preg_match('/[:;—–]$/u', $f) === 1 => self::CLAUSE,
+                default => 0.0,
+            };
+            if (mb_strlen($f) < self::MIN_PHRASE) {
+                // Too short to be read alone: with the phrase before it, else with the next
+                if ($out !== [] && $out[\count($out) - 1][1] < self::SENTENCE) {
+                    $out[\count($out) - 1] = [$out[\count($out) - 1][0] . ' ' . $f, $pause];
+                    continue;
+                }
+                if (!$isLast) {
+                    $carry = $f . ' ';
+                    continue;
+                }
+            }
+            $out[] = [$f, $pause];
         }
 
-        return $pieces;
+        return $out;
+    }
+
+    /** @return list<string> $text cut at spaces into pieces of at most MAX_CHARS */
+    private static function cut(string $text): array
+    {
+        $pieces = [];
+        while (mb_strlen($text) > self::MAX_CHARS) {
+            $cut = mb_strrpos(mb_substr($text, 0, self::MAX_CHARS), ' ') ?: self::MAX_CHARS;
+            $pieces[] = trim(mb_substr($text, 0, $cut));
+            $text = trim(mb_substr($text, $cut));
+        }
+
+        return [...$pieces, $text];
     }
 
     private static function inline(string $line): string

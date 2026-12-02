@@ -50,7 +50,7 @@ final class LibraryAudiobookCommand implements CommandInterface
                 '--dry-run' => 'list the chapters, their length and what would be read; send nothing, write nothing',
                 '--json' => 'print the result as JSON',
             ],
-            details: 'Each chapter is its title, a pause, then its text word for word (no tables, citations or reference list), sent in pieces of at most ' . SpokenText::MAX_CHARS . ' characters to the speech server only; nothing goes to the assistant. The audio (MP3 by ffmpeg, else WAV) is kept as the private page {chapter}:audiobook and plays on the chapter\'s page. A chapter already read from its current text is skipped, so a run that stops is run again.',
+            details: 'Each chapter is its title, a pause, then its text word for word (no tables, citations or reference list), sent phrase by phrase (cut at lines, sentences, colons, semicolons and dashes, at most ' . SpokenText::MAX_CHARS . ' characters) to the speech server only, with a measured silence after each (a paragraph ' . SpokenText::PARAGRAPH . ' s, a line ' . SpokenText::LINE . ' s, a sentence ' . SpokenText::SENTENCE . ' s, a clause ' . SpokenText::CLAUSE . ' s) so the reading breathes; nothing goes to the assistant. The audio (MP3 by ffmpeg, else WAV) is kept as the private page {chapter}:audiobook and plays on the chapter\'s page. A chapter already read from its current text is skipped, so a run that stops is run again.',
         );
     }
 
@@ -124,7 +124,7 @@ final class LibraryAudiobookCommand implements CommandInterface
                 continue;
             }
             $script = Audiobook::script($part);
-            $chars = array_sum(array_map('mb_strlen', $script));
+            $chars = array_sum(array_map(static fn (array $p): int => mb_strlen($p['text']), $script));
             $entry = ['n' => $number, 'path' => $part['of']->path, 'audiobook' => $part['prompt'], 'title' => $part['title'], 'pieces' => \count($script), 'chars' => $chars];
             if (!$force && $this->audiobook->done($part)) {
                 $entry['status'] = 'kept';
@@ -133,7 +133,7 @@ final class LibraryAudiobookCommand implements CommandInterface
             } else {
                 $progress = $json ? static function (int $step, int $steps): void {
                 } : static function (int $step, int $steps) use ($output, $number): void {
-                    $output->line(sprintf('  %2d  piece %d/%d', $number, $step, $steps));
+                    $output->line(sprintf('  %2d  phrase %d/%d', $number, $step, $steps));
                 };
                 try {
                     $made = $this->audiobook->read($part, $speaker, $librarian, $progress);
