@@ -37,6 +37,14 @@ final class AudioScriptTest extends TestCase
         self::assertSame('What did they ask?', $turns[1]['text']);
     }
 
+    public function testAShiftedScriptIsRelabelledAQuestionsBAnswers(): void
+    {
+        $turns = AudioScript::turns("A: Today, a study on image quality.\nB: Which version? I thought an image was an image.\nA: Not in digital systems.\nB: So which one is measured?\nA: The raw one.\nA: To sum up, measure the raw image.")['turns'];
+
+        self::assertSame([0, 0, 1, 0, 1, 0], array_column($turns, 'speaker'));
+        self::assertSame([true, false, false, false, false, false], array_column($turns, 'pause'), 'no [pause]: one after the introduction');
+    }
+
     public function testWavsAreJoinedUnderOneHeaderAndOtherFormatsRefused(): void
     {
         $wav = static fn (int $channels, int $samples): string => 'RIFF' . pack('V', 36 + $samples * 2 * $channels) . 'WAVE'
