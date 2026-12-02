@@ -23,6 +23,12 @@ final class SpokenText
     public const SENTENCE = 0.5;
     public const CLAUSE = 0.3;
 
+    /** Seconds of silence before and after a heading of the text */
+    public const HEADING = 1.2;
+
+    /** Marks, in of()'s text, a paragraph that was a markdown heading: phrases() pauses around it */
+    public const HEADING_MARK = "\x1E";
+
     /** A fragment shorter than this is read with the next one, so it keeps its intonation */
     private const MIN_PHRASE = 20;
 
@@ -47,7 +53,7 @@ final class SpokenText
                     break;
                 }
                 $out[] = '';
-                $out[] = $heading !== '' ? rtrim($heading, '.:') . '.' : '';
+                $out[] = $heading !== '' ? self::HEADING_MARK . rtrim($heading, '.:') . '.' : '';
                 $out[] = '';
                 continue;
             }
@@ -72,7 +78,7 @@ final class SpokenText
     }
 
     /**
-     * $text (as of() gives it) cut into phrases at paragraphs, lines, sentences, colons, semicolons
+     * $text (as of() gives it) cut into phrases at headings (a pause before and after), paragraphs, lines, sentences, colons, semicolons
      * and spaced dashes, each with the seconds of silence read after it; commas are left to the
      * speech model. A short fragment is read with the next; a phrase past MAX_CHARS is cut at a space.
      *
@@ -82,6 +88,18 @@ final class SpokenText
     {
         $out = [];
         foreach (preg_split('/\n\s*\n/', trim($text)) ?: [] as $paragraph) {
+            if (str_starts_with($paragraph, self::HEADING_MARK)) {
+                // A heading: a longer silence before it and after it
+                $heading = trim(substr($paragraph, \strlen(self::HEADING_MARK)));
+                if ($heading === '') {
+                    continue;
+                }
+                if ($out !== []) {
+                    $out[\count($out) - 1]['pause'] = max($out[\count($out) - 1]['pause'], self::HEADING);
+                }
+                $out[] = ['text' => (string) preg_replace('/\s+/u', ' ', $heading), 'pause' => self::HEADING];
+                continue;
+            }
             $lines = array_values(array_filter(array_map('trim', explode("\n", $paragraph)), static fn (string $l): bool => $l !== ''));
             foreach ($lines as $l => $line) {
                 $phrases = self::lineFragments($line);

@@ -40,7 +40,11 @@ final class Audiobook
     public const PROMPT = 'audiobook';
 
     /** Seconds of silence after each piece of the heading (the text's own pauses: SpokenText::phrases()) */
-    private const TITLE_PAUSE = 1.2;
+    private const TITLE_PAUSE = SpokenText::HEADING;
+
+    /** Titles of a book's parts that are no numbered chapter: read as they are, never "Chapter N." */
+    private const NOT_CHAPTER = '/^(?:prologue?|epilogue?|preface|foreword|introduction|afterword|postscript|dedication|acknowledge?ments?|appendix|annex|interlude|intermezzo|coda|overture|prelude|finale|part|book|volume|section|act|scene|contents|notes|glossary|index|about the author|author\'s note|prolog|epilog|prefa[țţt][ăa]|cuv[âa]nt [îi]nainte|introducere|postfa[țţt][ăa]|dedica[țţt]ie|mul[țţt]umiri|anex[ăa]|partea|cartea|volumul|sec[țţt]iunea|actul|scena|interludiu|not[ăe])\b/iu';
+
 
     /** Seconds ffmpeg may take to encode one chapter */
     private const ENCODE_SECONDS = 1800;
@@ -96,9 +100,11 @@ final class Audiobook
             ));
             usort($rows, static fn (array $a, array $b): int => [(int) ($a['meta']['sort'] ?? 0), $a['path']] <=> [(int) ($b['meta']['sort'] ?? 0), $b['path']]);
             $parts = [];
+            $chapters = 0;
             foreach ($rows as $r) {
                 try {
-                    $parts[] = $whole($this->storage->read((string) $r['path']), \count($parts) + 1);
+                    $page = $this->storage->read((string) $r['path']);
+                    $parts[] = $whole($page, self::isChapter(self::titleOf($page)) ? ++$chapters : null);
                 } catch (PageNotFoundException) {
                 }
             }
@@ -193,8 +199,9 @@ final class Audiobook
         $title = rtrim($part['title'], '.: ');
         $body = SpokenText::of($part['text']);
         // The page's own first heading repeats the title: read once
-        if ($title !== '' && str_starts_with(mb_strtolower($body), mb_strtolower($title . '.'))) {
-            $body = ltrim(mb_substr($body, mb_strlen($title) + 1));
+        $first = SpokenText::HEADING_MARK . $title . '.';
+        if ($title !== '' && str_starts_with(mb_strtolower($body), mb_strtolower($first))) {
+            $body = ltrim(mb_substr($body, mb_strlen($first)));
         }
 
         $heading = array_map(static fn (string $h): array => ['text' => $h, 'pause' => self::TITLE_PAUSE], self::heading($part));
@@ -214,12 +221,34 @@ final class Audiobook
     {
         $title = trim(rtrim($part['title'], '.: '));
         $number = $part['n'];
+        // "Part One: The Return", "Prologue", "Appendix A. Tables": read as written, the label a sentence of its own
+        if (!self::isChapter($title)) {
+            if (preg_match('/^(.+?)\s*[.:\-–—]\s+(.+)$/u', $title, $m) === 1 && mb_strlen($m[1]) <= 30) {
+                return [rtrim($m[1], '.:') . '.', rtrim($m[2], '.: ') . '.'];
+            }
+
+            return $title !== '' ? [$title . '.'] : [];
+        }
         if (preg_match('/^(?:chapter|capitolul|cap\.?)?\s*(\d+|[IVXLC]+)\s*[.):\-–—]\s*(.+)$/iu', $title, $m) === 1) {
-            $number ??= ctype_digit($m[1]) ? (int) $m[1] : null;
+            $number = ctype_digit($m[1]) ? (int) $m[1] : $number;
             $title = ctype_digit($m[1]) ? trim($m[2]) : $title;
+        } elseif (preg_match('/^(chapter|capitolul)\s+(\S+)(?:\s*[.:\-–—]\s*(.*))?$/iu', $title, $m) === 1) {
+            // "Chapter Three: The Storm", "Chapter 3": its own label, never a second number
+            return [ucfirst($m[1]) . ' ' . rtrim($m[2], '.:') . '.', ...(($m[3] ?? '') !== '' ? [rtrim($m[3], '.: ') . '.'] : [])];
         }
 
         return [...($number !== null ? ['Chapter ' . $number . '.'] : []), ...($title !== '' ? [$title . '.'] : [])];
+    }
+
+    /** Whether $title names a numbered chapter, not a prologue, part, appendix… */
+    public static function isChapter(string $title): bool
+    {
+        $title = trim($title);
+        if (preg_match('/^(?:chapter|capitolul|cap\.?)\b/iu', $title) === 1) {
+            return true;
+        }
+
+        return preg_match(self::NOT_CHAPTER, $title) !== 1;
     }
 
     /**
@@ -303,7 +332,8 @@ final class Audiobook
                 $format ??= $fmt;
                 $block = $fmt['channels'] * intdiv($fmt['bits'], 8);
                 if ($i > 0) {
-                    $gap = str_repeat("\0", (int) round($lines[$i - 1]['pause'] * $fmt['rate']) * $block);
+                    // A slower reading has longer silences: the pause follows the speed
+                    $gap = str_repeat("\0", (int) round($lines[$i - 1]['pause'] / ($speaker->speed ?? 1.0) * $fmt['rate']) * $block);
                     fwrite($out, $gap);
                     $bytes += \strlen($gap);
                 }

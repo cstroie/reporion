@@ -557,13 +557,13 @@ part on it.
 `bin/reporion library:audiobook <key>` reads a book's chapters aloud, word for word, with the
 speech model of Admin → AI → Audio overview (Kokoro, OpenAI's, any `/audio/speech` server);
 given a single source's key, that source alone. Nothing goes to the assistant: each chapter is
-"Chapter N.", a pause, its title, a pause (a bare "2. Title" was read "to title"), then its text (`Support\SpokenText`: headings read as sentences,
+"Chapter N.", a pause, its title, a pause (a bare "2. Title" was read "to title"); a part that is no chapter (Prologue, Epilogue, Preface, Part, Appendix, Dedication, Coda…, `Audiobook::isChapter()`) is read as titled ("Part One.", a pause, "The Return.") and not counted, so the chapters after a prologue keep their numbers, then its text (`Support\SpokenText`: headings read as sentences,
 no tables, code, images, citations, numeric references, URLs or reference list), sent phrase by
 phrase so the reading breathes (`SpokenText::phrases()`, 2026-12-02): cut at a paragraph, a line
 break (kept), a sentence's end, a colon or semicolon, or a spaced dash, never after an abbreviation
 or inside a number, a fragment under 20 characters read with its neighbour, at most 2000
 characters; each followed by a measured silence (paragraph 0.9 s, line 0.55 s, sentence 0.5 s,
-clause 0.3 s; commas are left to the model), each made safe first (`Context::speakable()`, as the
+clause 0.3 s, 1.2 s before and after a heading of the text; commas are left to the model; every silence divided by `--speed`, so at 0.8 they are a quarter longer), each made safe first (`Context::speakable()`, as the
 overview's lines). About one request per sentence. The phrases are written to one WAV in `data/tmp/` as they come, encoded to MP3 by ffmpeg (WAV
 without it), and kept as the analysis `{chapter}:audiobook` (`Service\Library\Audiobook`;
 frontmatter `audio`, the file in `data/sources/` beside the overviews'), written as

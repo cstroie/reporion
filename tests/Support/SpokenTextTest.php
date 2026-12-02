@@ -19,7 +19,7 @@ final class SpokenTextTest extends TestCase
             . "| a | b |\n|---|---|\n| 1 | 2 |\n\n![fig](media/x.png)\n\n```\ncode\n```\n\n- A listed point\n\n## Summary:\n\nThe end, see https://example.org/x.\n\n"
             . "## References\n\n1. Abel. Never read.\n";
 
-        self::assertSame("Chapter one.\n\nLesions are graded in most cases.\n\nA listed point\n\nSummary.\n\nThe end, see", SpokenText::of($md));
+        self::assertSame("\x1EChapter one.\n\nLesions are graded in most cases.\n\nA listed point\n\n\x1ESummary.\n\nThe end, see", SpokenText::of($md));
     }
 
     public function testPhrasesBreatheAtLinesAndPunctuation(): void
@@ -51,6 +51,32 @@ final class SpokenTextTest extends TestCase
             self::assertNotSame('', $p['text']);
         }
         self::assertSame(preg_replace('/\s+/', '', $text), preg_replace('/\s+/', '', implode('', array_column($phrases, 'text'))), 'nothing lost');
+    }
+
+    public function testHeadingsHaveALongerSilenceAroundThem(): void
+    {
+        $phrases = SpokenText::phrases(SpokenText::of("The last line of the opening part.\n\n### The storm\n\nRain came down on the roofs of the town."));
+        self::assertSame([
+            ['text' => 'The last line of the opening part.', 'pause' => SpokenText::HEADING],
+            ['text' => 'The storm.', 'pause' => SpokenText::HEADING],
+            ['text' => 'Rain came down on the roofs of the town.', 'pause' => SpokenText::PARAGRAPH],
+        ], $phrases);
+    }
+
+    public function testPartsThatAreNoChapterAreReadAsWritten(): void
+    {
+        $h = static fn (string $t, ?int $n = null): array => \Reporion\Service\Library\Audiobook::heading(['title' => $t, 'n' => $n]);
+        self::assertSame(['Prologue.'], $h('Prologue'));
+        self::assertSame(['Part One.', 'The Return.'], $h('Part One: The Return'));
+        self::assertSame(['Epilogue.', 'Years later.'], $h('Epilogue — Years later'));
+        self::assertSame(['Dedication.'], $h('Dedication', 3));
+        self::assertSame(['Appendix A.', 'Tables.'], $h('Appendix A. Tables'));
+        self::assertSame(['Chapter Three.', 'The Storm.'], $h('Chapter Three: The Storm'));
+        self::assertSame(['Chapter 4.', 'The Storm.'], $h('4. The Storm', 2), 'the title\'s own number wins');
+        self::assertSame(['Chapter 2.', 'The Storm.'], $h('The Storm', 2));
+        self::assertFalse(\Reporion\Service\Library\Audiobook::isChapter('Prefață'));
+        self::assertTrue(\Reporion\Service\Library\Audiobook::isChapter('Capitolul 3'));
+        self::assertTrue(\Reporion\Service\Library\Audiobook::isChapter('The Storm'));
     }
 
     public function testChapterNumbersAreListsAndRanges(): void
