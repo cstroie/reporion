@@ -336,13 +336,14 @@ final class EditorController
                 ? $this->renderNew($request, $path, $document, t('library.err_text_patient'), $principal)
                 : $this->renderNewCurated($request, $path, $body, $frontmatter, t('library.err_text_patient'), $principal, carried: isset($carried));
         }
-        // D16: public only with the acknowledgement, which only the Metadata view asks for
-        if (($frontmatter['visibility'] ?? null) === 'public') {
+        // D16: public (or a patient page unlisted) only with the acknowledgement, which only the Metadata view asks for
+        $exposedAs = \is_string($frontmatter['visibility'] ?? null) && Publishing::exposes($path, $frontmatter, 'private', $frontmatter['visibility']) ? $frontmatter['visibility'] : null;
+        if ($exposedAs !== null) {
             if ($this->isRawMode($request, [])) {
                 return $this->renderNew($request, $path, $document ?? '', t('vis.err_raw_public'), $principal);
             }
             if (($fields['acknowledge'] ?? null) !== '1') {
-                return $this->renderNewCurated($request, $path, $body, $frontmatter, t('vis.err_ack'), $principal, ackMissing: true, carried: isset($carried));
+                return $this->renderNewCurated($request, $path, $body, $frontmatter, self::ackError($exposedAs), $principal, ackMissing: true, carried: isset($carried));
             }
         }
 
@@ -356,8 +357,8 @@ final class EditorController
             return $this->renderNewCurated($request, $path, $body, $frontmatter, t('new.err_exists'), $principal, existingPath: $path, carried: isset($carried));
         }
         $this->audit->record('page.create', $principal->username, $request, $record->pid, $record->path, $record->rev);
-        if ($record->visibility === 'public') {
-            $this->audit->record('page.publish', $principal->username, $request, $record->pid, $record->path, $record->rev, extra: ['acknowledged' => true]);
+        if ($exposedAs !== null) {
+            $this->audit->record('page.publish', $principal->username, $request, $record->pid, $record->path, $record->rev, extra: ['acknowledged' => true, 'visibility' => $exposedAs]);
         }
 
         return $this->afterSave($request, $record->path, $record->rev);
@@ -606,7 +607,8 @@ final class EditorController
         }
 
         // D16: a page becomes public only with the acknowledgement the Metadata view asks for
-        $publishes = ($frontmatter['visibility'] ?? null) === 'public' && $record->visibility !== 'public';
+        $exposedAs = \is_string($frontmatter['visibility'] ?? null) && Publishing::exposes($path, $frontmatter, $record->visibility, $frontmatter['visibility']) ? $frontmatter['visibility'] : null;
+        $publishes = $exposedAs !== null;
         // A library source is always private (D58): said here, before Storage refuses it
         if (LibrarySource::refusesVisibility($frontmatter)) {
             return $rawMode
@@ -623,7 +625,7 @@ final class EditorController
             return $this->render($request, $record, error: t('vis.err_raw_public'), document: $document ?? '', conflictDocument: null, principal: $principal);
         }
         if ($publishes && ($fields['acknowledge'] ?? null) !== '1') {
-            return $this->renderCurated($request, $record, error: t('vis.err_ack'), body: $body, frontmatter: $frontmatter, conflictDocument: null, principal: $principal, ackMissing: true);
+            return $this->renderCurated($request, $record, error: self::ackError((string) $exposedAs), body: $body, frontmatter: $frontmatter, conflictDocument: null, principal: $principal, ackMissing: true);
         }
 
         // An exam added in the editor gets its accession now (phase 12, D20)
@@ -657,7 +659,7 @@ final class EditorController
             $saved = $this->storage->save($path, $frontmatter, $body, $baseRev, $principal->username, $note !== '' ? $note : null, minor: $minor);
             $this->audit->record('page.save', $principal->username, $request, $saved->pid, $saved->path, $saved->rev, extra: $assisted !== [] ? ['assisted' => $assisted] : []);
             if ($publishes) {
-                $this->audit->record('page.publish', $principal->username, $request, $saved->pid, $saved->path, $saved->rev, extra: ['acknowledged' => true]);
+                $this->audit->record('page.publish', $principal->username, $request, $saved->pid, $saved->path, $saved->rev, extra: ['acknowledged' => true, 'visibility' => $exposedAs]);
             }
         } catch (RevisionConflictException $e) {
             $conflictDocument = DocumentFormat::encode($e->current->frontmatter, $e->current->body);
@@ -823,6 +825,12 @@ final class EditorController
               + ChromeVars::pageHeaderFromRow($indexed, $principal, 'edit'),
             t('tabs.edit') . ' · ' . (string) $indexed['title'],
         ), self::errorStatus($error, $conflictDocument));
+    }
+
+    /** The error for a save missing the D16 acknowledgement, by the visibility chosen */
+    private static function ackError(string $visibility): string
+    {
+        return $visibility === 'unlisted' ? t('vis.err_ack_unlisted') : t('vis.err_ack');
     }
 
     /**

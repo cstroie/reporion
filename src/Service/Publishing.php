@@ -44,7 +44,7 @@ final class Publishing
      * @param int $attachedMedia files attached to the page (Storage::mediaOf()): they
      *                           become fetchable by everyone along with it
      *
-     * @return array{path: string, title: string, pathLooksPersonal: bool, hiddenPatientFields: list<string>, attachedMedia: int}
+     * @return array{path: string, title: string, pathLooksPersonal: bool, hiddenPatientFields: list<string>, attachedMedia: int, patientPage: bool}
      */
     public static function preview(PageRecord $page, int $attachedMedia = 0): array
     {
@@ -57,7 +57,7 @@ final class Publishing
      *
      * @param array<string, mixed> $frontmatter
      *
-     * @return array{path: string, title: string, pathLooksPersonal: bool, hiddenPatientFields: list<string>, attachedMedia: int}
+     * @return array{path: string, title: string, pathLooksPersonal: bool, hiddenPatientFields: list<string>, attachedMedia: int, patientPage: bool}
      */
     public static function previewOf(string $path, array $frontmatter, int $attachedMedia = 0, string $body = ''): array
     {
@@ -75,13 +75,41 @@ final class Publishing
             'pathLooksPersonal' => ReportPath::looksLikeReportName(ReportPath::leaf($path)),
             'hiddenPatientFields' => $hidden,
             'attachedMedia' => $attachedMedia,
+            // Unlisted needs the acknowledgement too on a patient page (exposes())
+            'patientPage' => self::isPatientPage($path, $frontmatter),
         ];
     }
 
-    /** Whether $changes would make $page public: the D16 acknowledgement step */
+    /** Whether $changes would expose $page further: the D16 acknowledgement step (see exposes()) */
     public static function needsAcknowledgement(PageRecord $page, array $changes): bool
     {
-        return ($changes['visibility'] ?? null) === 'public' && $page->visibility !== 'public';
+        $to = $changes['visibility'] ?? null;
+
+        return \is_string($to) && self::exposes($page->path, self::merge($page->frontmatter, $changes), $page->visibility, $to);
+    }
+
+    /**
+     * Whether going from visibility $from to $to needs the D16 acknowledgement:
+     * becoming public always; becoming unlisted from private when the page is
+     * about a patient (a report path or a `patient` block), since an unlisted
+     * address is readable by anyone who has it (amended 2026-12-17). $from is
+     * `private` for a page not written yet.
+     *
+     * @param array<string, mixed> $frontmatter the page as it would be saved
+     */
+    public static function exposes(string $path, array $frontmatter, string $from, string $to): bool
+    {
+        if ($to === 'public') {
+            return $from !== 'public';
+        }
+
+        return $to === 'unlisted' && $from === 'private' && self::isPatientPage($path, $frontmatter);
+    }
+
+    /** @param array<string, mixed> $frontmatter */
+    public static function isPatientPage(string $path, array $frontmatter): bool
+    {
+        return ReportPath::isReport($path) || \is_array($frontmatter['patient'] ?? null);
     }
 
     /**
@@ -117,7 +145,8 @@ final class Publishing
     /**
      * Apply frontmatter $changes as one new revision: a key set to null is
      * removed, `status` is never set this way (signing is its own action).
-     * Audited as page.save, plus page.publish when the page becomes public.
+     * Audited as page.save, plus page.publish when the change needed the
+     * acknowledgement (public, or a patient page made unlisted).
      *
      * A signed report is refused here (see the class docblock): this is
      * this endpoint's own, stricter rule, not merge()'s: the editor's own
@@ -155,7 +184,7 @@ final class Publishing
 
         $this->audit->record('page.save', $actor, $request, $saved->pid, $saved->path, $saved->rev, extra: ['meta_only' => true]);
         if (self::needsAcknowledgement($page, $changes)) {
-            $this->audit->record('page.publish', $actor, $request, $saved->pid, $saved->path, $saved->rev, extra: ['acknowledged' => true]);
+            $this->audit->record('page.publish', $actor, $request, $saved->pid, $saved->path, $saved->rev, extra: ['acknowledged' => true, 'visibility' => $changes['visibility']]);
         }
 
         return $saved;

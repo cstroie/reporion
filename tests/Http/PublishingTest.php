@@ -34,7 +34,7 @@ final class PublishingTest extends HttpTestCase
 
     public function testMetaChangesAreOneNewRevisionAndStatusIsNeverSetThisWay(): void
     {
-        $response = $this->api('owner', ['meta' => ['visibility' => 'unlisted', 'tags' => ['a'], 'status' => 'signed'], 'base_rev' => 1]);
+        $response = $this->api('owner', ['meta' => ['visibility' => 'unlisted', 'tags' => ['a'], 'status' => 'signed'], 'base_rev' => 1, 'acknowledge' => true]);
 
         self::assertSame(200, $response->status);
         $page = $this->storage()->read(self::PATH);
@@ -61,7 +61,7 @@ final class PublishingTest extends HttpTestCase
     public function testAMetaChangeCarriesTheCallersNote(): void
     {
         $this->api('owner', ['meta' => ['tags' => ['a']], 'base_rev' => 1, 'note' => '  Etichete   noi ']);
-        $this->api('owner', ['meta' => ['visibility' => 'unlisted'], 'base_rev' => 2, 'note' => 'pentru colegi']);
+        $this->api('owner', ['meta' => ['visibility' => 'unlisted'], 'base_rev' => 2, 'note' => 'pentru colegi', 'acknowledge' => true]);
         $this->api('owner', ['meta' => ['tags' => ['b']], 'base_rev' => 3]);
 
         $revlog = $this->storage()->read(self::PATH)->revlog;
@@ -84,6 +84,44 @@ final class PublishingTest extends HttpTestCase
         self::assertSame(200, $this->api('owner', ['meta' => ['visibility' => 'public'], 'base_rev' => 1, 'acknowledge' => true])->status);
         self::assertSame('public', $this->storage()->read(self::PATH)->visibility);
         self::assertStringContainsString('"action":"page.publish"', (string) file_get_contents($this->dataRoot . '/audit/' . date('Y-m') . '.ndjson'));
+    }
+
+    /** A report made unlisted is readable by anyone with its address: the same acknowledgement (D16, 2026-12-17) */
+    public function testAReportGoingUnlistedNeedsAcknowledgementAndIsAudited(): void
+    {
+        $first = $this->api('owner', ['meta' => ['visibility' => 'unlisted'], 'base_rev' => 1]);
+
+        self::assertSame(409, $first->status);
+        self::assertSame('acknowledge_required', json_decode($first->body, true)['error']['code']);
+        self::assertSame('private', $this->storage()->read(self::PATH)->visibility);
+
+        self::assertSame(200, $this->api('owner', ['meta' => ['visibility' => 'unlisted'], 'base_rev' => 1, 'acknowledge' => true])->status);
+        self::assertSame('unlisted', $this->storage()->read(self::PATH)->visibility);
+        self::assertStringContainsString('"visibility":"unlisted"', (string) file_get_contents($this->dataRoot . '/audit/' . date('Y-m') . '.ndjson'));
+    }
+
+    /** An ordinary page (no report path, no patient block) still goes unlisted without the step */
+    public function testAnOrdinaryPageGoesUnlistedWithoutAcknowledgement(): void
+    {
+        $this->storage()->create('wiki:notes', ['title' => 'Notes', 'visibility' => 'private'], 'body', 'owner');
+
+        $response = $this->as('owner', 'PATCH', '/api/v1/pages/wiki:notes/meta', (string) json_encode(['meta' => ['visibility' => 'unlisted'], 'base_rev' => 1]));
+
+        self::assertSame(200, $response->status);
+        self::assertSame('unlisted', $this->storage()->read('wiki:notes')->visibility);
+    }
+
+    public function testTheBrowserFlowConfirmsBeforeMakingAReportUnlisted(): void
+    {
+        $confirm = $this->as('owner', 'POST', '/' . self::PATH . '/visibility', 'visibility=unlisted&base_rev=1');
+        self::assertSame(200, $confirm->status);
+        self::assertStringContainsString('data-ack-unlisted', $confirm->body);
+        self::assertStringContainsString(htmlspecialchars(t('vis.err_ack_unlisted'), ENT_QUOTES), $confirm->body);
+        self::assertSame('private', $this->storage()->read(self::PATH)->visibility);
+
+        $done = $this->as('owner', 'POST', '/' . self::PATH . '/visibility', 'visibility=unlisted&base_rev=1&acknowledge=1');
+        self::assertSame(302, $done->status);
+        self::assertSame('unlisted', $this->storage()->read(self::PATH)->visibility);
     }
 
     public function testSignedReportsAreRefusedAndNonWritersGet404(): void

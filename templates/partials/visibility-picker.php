@@ -8,7 +8,9 @@
  * "now". Choosing Public on a page that is not public opens, in place, what
  * D16 asks for: what everyone will be able to read and the acknowledgement
  * (`acknowledge=1`), which the server requires (Service\Publishing): the
- * CSS shows it, nothing is hidden from a form without it.
+ * CSS shows it, nothing is hidden from a form without it. On a private
+ * patient page (Publishing::exposes()) Unlisted opens it too, worded for
+ * "anyone with the address" (amended 2026-12-17).
  *
  * Variables in scope: string $visName (the radio's name); string $visNow
  * (saved); string $visChosen; array $visPreview (Publishing::previewOf());
@@ -22,14 +24,16 @@ use Reporion\Support\Visibility;
 /** @var string $visName */
 /** @var string $visNow */
 /** @var string $visChosen */
-/** @var array{path: string, title: string, pathLooksPersonal: bool, hiddenPatientFields: list<string>, attachedMedia: int} $visPreview */
+/** @var array{path: string, title: string, pathLooksPersonal: bool, hiddenPatientFields: list<string>, attachedMedia: int, patientPage: bool} $visPreview */
 /** @var bool $visAckMissing */
 
 $ve = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES);
 $visNow = Visibility::normal($visNow);
 $visChosen = Visibility::normal($visChosen);
+// Unlisted asks for the acknowledgement too: a private patient page (D16 amended 2026-12-17)
+$visAckUnlisted = $visNow === 'private' && ($visPreview['patientPage'] ?? false);
 ?>
-<fieldset class="wk-vispick">
+<fieldset class="wk-vispick"<?= $visAckUnlisted ? ' data-ack-unlisted' : '' ?>>
 <legend class="wk-vh"><?= $ve(t('details.visibility')) ?></legend>
 <div class="wk-vispick-opts">
 <?php foreach (Visibility::LEVELS as $level): ?>
@@ -42,8 +46,9 @@ $visChosen = Visibility::normal($visChosen);
 </div>
 <?php if ($visNow !== 'public'): ?>
 <div class="wk-vispick-public">
-<?php if ($visAckMissing): ?><?php $noticeKind = 'error'; $noticeText = t('vis.err_ack'); include __DIR__ . '/notice.php'; ?><?php endif; ?>
-<p><?= $ve(t('vis.confirm_intro')) ?></p>
+<?php if ($visAckMissing): ?><?php $noticeKind = 'error'; $noticeText = t($visChosen === 'unlisted' ? 'vis.err_ack_unlisted' : 'vis.err_ack'); include __DIR__ . '/notice.php'; ?><?php endif; ?>
+<p class="wk-vispick-for-public"><?= $ve(t('vis.confirm_intro')) ?></p>
+<?php if ($visAckUnlisted): ?><p class="wk-vispick-for-unlisted"><?= $ve(t('vis.confirm_intro_unlisted')) ?></p><?php endif; ?>
 <dl class="wk-kv">
 <dt><?= $ve(t('vis.shown_path')) ?></dt><dd class="wk-mono"><?= $ve($visPreview['path']) ?></dd>
 <dt><?= $ve(t('vis.shown_title')) ?></dt><dd><?= $ve($visPreview['title']) ?></dd>
@@ -58,7 +63,7 @@ $visChosen = Visibility::normal($visChosen);
 <?php if ($visPreview['pathLooksPersonal']): ?>
 <div class="wk-notice wk-notice-warn" role="alert"><i class="ph ph-warning" aria-hidden="true"></i><div><?= $ve(t('vis.personal_path')) ?></div></div>
 <?php endif; ?>
-<label class="radio"><input type="checkbox" name="acknowledge" value="1"><span class="dot"></span><?= $ve(t('vis.acknowledge')) ?></label>
+<label class="radio"><input type="checkbox" name="acknowledge" value="1"><span class="dot"></span><span class="wk-vispick-for-public"><?= $ve(t('vis.acknowledge')) ?></span><?php if ($visAckUnlisted): ?><span class="wk-vispick-for-unlisted"><?= $ve(t('vis.acknowledge_unlisted')) ?></span><?php endif; ?></label>
 </div>
 <?php endif; ?>
 </fieldset>

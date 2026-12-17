@@ -345,6 +345,9 @@ label > small:not(.wk-field-error), .radio > span > small { font-size: var(--tex
 .wk-vispick-opt:has(input:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .wk-vispick-public { display: none; flex-direction: column; gap: var(--space-3); margin-top: var(--space-3); padding: var(--space-4); border: 1px solid color-mix(in srgb, var(--color-accent) 45%, transparent); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-accent) 6%, transparent); }
 .wk-vispick:has(input[value="public"]:checked) .wk-vispick-public { display: flex; }
+.wk-vispick[data-ack-unlisted]:has(input[value="unlisted"]:checked) .wk-vispick-public { display: flex; }
+.wk-vispick:has(input[value="unlisted"]:checked) .wk-vispick-for-public,
+.wk-vispick:not(:has(input[value="unlisted"]:checked)) .wk-vispick-for-unlisted { display: none; }
 .wk-vispick-public > p { margin: 0; font-size: var(--text-sm); }
 .wk-vispick-public > .wk-notice { margin: 0; font-size: var(--text-sm); }
 .wk-vispick ~ .wk-actions { margin-top: var(--space-4); }

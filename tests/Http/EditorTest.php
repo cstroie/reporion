@@ -499,6 +499,26 @@ final class EditorTest extends HttpTestCase
         self::assertStringContainsString('"action":"page.publish"', (string) file_get_contents($this->dataRoot . '/audit/' . date('Y-m') . '.ndjson'));
     }
 
+    /** A report (path or patient block) made unlisted asks for the same acknowledgement (D16, 2026-12-17) */
+    public function testAReportGoingUnlistedFromTheMetadataViewNeedsTheAcknowledgement(): void
+    {
+        $path = 'reports:mri:mioveni:260101-test-subject';
+        $this->createPage($path, 'private', 'TEST SUBJECT', 'v1 body');
+
+        $refused = $this->ownerSubmit('/' . $path . '/edit', ['body' => 'v2 body', 'base_rev' => 1, 'visibility' => 'unlisted']);
+
+        self::assertSame(422, $refused->status);
+        self::assertStringContainsString('data-ack-unlisted', $refused->body);
+        self::assertStringContainsString(htmlspecialchars(t('vis.err_ack_unlisted'), ENT_QUOTES), $refused->body);
+        self::assertSame('private', $this->pageVisibility($path));
+
+        $done = $this->ownerSubmit('/' . $path . '/edit', ['body' => 'v2 body', 'base_rev' => 1, 'visibility' => 'unlisted', 'acknowledge' => '1']);
+
+        self::assertSame(302, $done->status);
+        self::assertSame('unlisted', $this->pageVisibility($path));
+        self::assertStringContainsString('"visibility":"unlisted"', (string) file_get_contents($this->dataRoot . '/audit/' . date('Y-m') . '.ndjson'));
+    }
+
     public function testRawModeCannotMakeAPagePublic(): void
     {
         $document = "---\ntitle: v2\nvisibility: public\n---\n\nv2 body\n";

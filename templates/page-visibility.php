@@ -21,7 +21,7 @@ declare(strict_types=1);
 /** @var int $rev */
 /** @var bool $signed */
 /** @var bool $confirm */
-/** @var array{path: string, title: string, pathLooksPersonal: bool, hiddenPatientFields: list<string>, attachedMedia: int} $preview */
+/** @var array{path: string, title: string, pathLooksPersonal: bool, hiddenPatientFields: list<string>, attachedMedia: int, patientPage: bool} $preview */
 /** @var ?string $error */
 /** @var string $basePath */
 
