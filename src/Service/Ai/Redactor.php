@@ -166,6 +166,8 @@ final class Redactor
         $text = (string) preg_replace('/(?<!\d)[1-9]\d{12}(?!\d)/', '[CNP]', $text);
         $text = (string) preg_replace('/\b[A-Z][A-Z0-9]{0,11}-[A-Z]{1,5}-\d{2}-\d{3,}\b/', '[nr]', $text);
         $text = (string) preg_replace('/\b\d{6}-[a-z]+(?:-[a-z0-9]+)*\b/', '[raport]', $text);
+        // A phone, an email or a street address typed into the report (a relative's, the referring doctor's)
+        $text = self::scrubReportContacts($text);
         if ($this->names !== []) {
             $text = (string) preg_replace_callback('/\p{L}[\p{L}\'’-]*/u', function (array $m): string {
                 foreach (preg_split('/[\'’-]/u', $m[0]) ?: [] as $part) {
@@ -287,13 +289,39 @@ final class Redactor
      * email, a phone number (nine digits or more), a street address. For a
      * text from outside the wiki (a HIS epicrisis holds relatives', employers'
      * and clinicians' details that learn() never heard of); a report's own text
-     * is not run through it, where a long number is a measurement or a code.
+     * gets the narrower scrubReportContacts() (redact()), where a long number
+     * is a measurement or a code.
      */
     public static function scrubContacts(string $text): string
     {
-        $text = (string) preg_replace('/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/u', '[email]', $text);
+        $text = self::scrubEmails($text);
         // A phone or any run of nine or more digits, with the usual separators; a decimal or a date is shorter
         $text = (string) preg_replace('/(?<![\d.,\/-])\+?\(?\d(?:[\s().-]{0,2}\d){8,}(?![\d])/', '[telefon]', $text);
+
+        return self::scrubStreets($text);
+    }
+
+    /**
+     * Contact details in a report's own text (2026-12-17, docs/compliance-analysis.md G2):
+     * what scrubContacts() takes, but only a number that is shaped like a
+     * phone: a leading 0, +40 or 0040 and nine more digits, so a measurement,
+     * a date range or a code is left as written. redact() runs it on every text.
+     */
+    public static function scrubReportContacts(string $text): string
+    {
+        $text = self::scrubEmails($text);
+        $text = (string) preg_replace('/(?<![\d.,\/-])(?:\+40|0040|0)[\s.-]?\d(?:[\s.-]?\d){8}(?!\d|[.,\/-]\d)/', '[telefon]', $text);
+
+        return self::scrubStreets($text);
+    }
+
+    private static function scrubEmails(string $text): string
+    {
+        return (string) preg_replace('/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/u', '[email]', $text);
+    }
+
+    private static function scrubStreets(string $text): string
+    {
         $street = '(?i:strada|str|bulevardul|bd|bdul|aleea|calea|șoseaua|soseaua|șos|sos|piața|piata|splaiul|intrarea)';
 
         return (string) preg_replace('/\b' . $street . '\.?\s+\p{Lu}[\p{L}.\'-]*(?:\s+\p{Lu}[\p{L}.\'-]*){0,3}(?:\s+\d+[A-Za-z]?)?(?:\s*,?\s*(?i:nr|bl|sc|ap|et)\.?\s*[\dA-Za-z]{1,4})*/u', '[adresă]', $text);
