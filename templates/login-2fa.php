@@ -36,12 +36,16 @@ declare(strict_types=1);
 <div class="wk-auth-form">
 <form class="card elev-md wk-auth-card" action="<?= htmlspecialchars($basePath, ENT_QUOTES) ?>/login/2fa" method="post">
 <?php if ($next !== '/'): ?><input type="hidden" name="next" value="<?= htmlspecialchars($next, ENT_QUOTES) ?>"><?php endif; ?>
-<span class="card-kicker"><?= htmlspecialchars(t('auth.mfa_title'), ENT_QUOTES) ?></span>
+<div class="wk-auth-step">
+<span class="wk-auth-badge" aria-hidden="true"><i class="ph ph-shield-check"></i></span>
+<div><span class="card-kicker"><?= htmlspecialchars(t('auth.mfa_title'), ENT_QUOTES) ?></span>
+<p class="wk-auth-lead"><?= htmlspecialchars(t('auth.mfa_lead'), ENT_QUOTES) ?></p></div>
+</div>
 <div class="field">
 <label for="code"><?= htmlspecialchars(t('auth.mfa_code'), ENT_QUOTES) ?>
-<input class="input" type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="16" required autofocus<?= $error !== null ? ' aria-invalid="true" aria-describedby="mfa-error"' : '' ?>>
+<input class="input wk-code-input" type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="16" placeholder="000 000" required autofocus<?= $error !== null ? ' aria-invalid="true" aria-describedby="mfa-error"' : '' ?>>
 <?php if ($error !== null): ?><small id="mfa-error" class="wk-field-error"><?= htmlspecialchars(t($error), ENT_QUOTES) ?></small><?php endif; ?></label>
-<small class="wk-dim wk-text-sm"><?= htmlspecialchars(t('auth.mfa_recovery_hint'), ENT_QUOTES) ?></small>
+<small class="wk-dim wk-text-sm"><i class="ph ph-lifebuoy" aria-hidden="true"></i> <?= htmlspecialchars(t('auth.mfa_recovery_hint'), ENT_QUOTES) ?></small>
 </div>
 <div class="field">
 <label class="radio"><input type="checkbox" name="trust" value="1"><span class="dot" aria-hidden="true"></span><span><?= htmlspecialchars(t('auth.mfa_trust'), ENT_QUOTES) ?></span></label>

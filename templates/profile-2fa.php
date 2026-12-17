@@ -67,14 +67,24 @@ $codeField = static fn (string $id) => '<div class="field"><label for="' . $id .
 </form>
 <?php else: ?>
 <ol class="wk-mfa-steps">
-<li><?= $e(t('mfa.step_scan')) ?>
-<div class="wk-mfa-qr" data-otpauth="<?= $e((string) $otpauth) ?>" aria-label="<?= $e(t('mfa.qr_label')) ?>"></div>
-<p class="wk-dim wk-text-sm"><?= $e(t('mfa.step_key')) ?> <code class="wk-mono"><?= $e(trim(chunk_split($pendingSecret, 4, ' '))) ?></code></p></li>
-<li><?= $e(t('mfa.step_confirm')) ?>
+<li><span class="wk-mfa-n" aria-hidden="true">1</span><div class="wk-mfa-body"><b><?= $e(t('mfa.step_scan')) ?></b>
+<div class="wk-mfa-scan">
+<div class="wk-mfa-qr" data-otpauth="<?= $e((string) $otpauth) ?>" data-failed="<?= $e(t('mfa.qr_failed')) ?>" aria-label="<?= $e(t('mfa.qr_label')) ?>"></div>
+<div class="wk-mfa-key">
+<span class="wk-dim wk-text-sm"><?= $e(t('mfa.step_key')) ?></span>
+<code class="wk-mono wk-mfa-secret" id="mfa-secret"><?= $e(trim(chunk_split($pendingSecret, 4, ' '))) ?></code>
+<span class="wk-mfa-keytools">
+<button class="btn btn-secondary btn-sm" type="button" data-copy-target="mfa-secret" data-copied="<?= $e(t('mfa.copied')) ?>" hidden><i class="ph ph-copy" aria-hidden="true"></i><span><?= $e(t('mfa.copy')) ?></span></button>
+<a class="btn btn-secondary btn-sm" href="<?= $e((string) $otpauth) ?>"><i class="ph ph-device-mobile" aria-hidden="true"></i><?= $e(t('mfa.open_app')) ?></a>
+</span>
+</div>
+</div></div></li>
+<li><span class="wk-mfa-n" aria-hidden="true">2</span><div class="wk-mfa-body"><b><?= $e(t('mfa.step_confirm')) ?></b>
 <form class="wk-form" action="<?= $b ?>/profile/2fa/confirm" method="post">
-<?= $codeField('confirm-code') ?>
+<div class="field"><label for="confirm-code"><?= $e(t('auth.mfa_code')) ?>
+<input class="input wk-code-input" type="text" id="confirm-code" name="code" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="16" placeholder="000 000" required></label></div>
 <footer><button class="btn btn-primary" type="submit"><i class="ph ph-shield-check" aria-hidden="true"></i><?= $e(t('mfa.turn_on')) ?></button></footer>
-</form></li>
+</form></div></li>
 </ol>
 <script src="<?= $e(\Reporion\Support\Asset::url($basePath, 'qrcode.js')) ?>" defer></script>
 <script src="<?= $e(\Reporion\Support\Asset::url($basePath, 'js/totp-qr.js')) ?>" defer></script>
