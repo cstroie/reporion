@@ -22,6 +22,12 @@ return [
         // Left empty, nobody can sign in: a cookie signed with an empty key
         // is one anyone could forge, so none is issued or accepted.
         'session_secret' => '',
+        // Two-step sign-in (D69): who must set it up before using the app:
+        // 'off' (anyone may, on their profile), 'owners', 'radiologists'
+        // (radiologists and owners) or 'all'. Changing session_secret later
+        // makes the stored authenticator secrets unreadable: those accounts
+        // then sign in with a recovery code, or bin/reporion user:2fa-reset.
+        'require_2fa' => 'off',
     ],
 
     'paths' => [

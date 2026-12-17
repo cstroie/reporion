@@ -788,7 +788,7 @@ namespace show under its text: `list` (cards; the default, also for an unset or 
 {"ts":"2026-09-22T09:41:11+03:00","actor":"owner","action":"page.save","pid":"01JB…","path_hash":"sha256:3f9a…","ip":"10.1.4.22","ua":"Firefox/131","rev":8,"outcome":"ok"}
 ```
 
-`action` ∈ `page.read|page.create|page.save|page.revert|page.sign|page.presign|page.join|page.move|page.delete|page.restore|page.purge|page.publish|patient.merge|media.attach|maintenance.run|settings.change|tags.dictionary|export|report.deliver|dicom.file|share.create|share.use|ai.call|ai.refused|ai.test|token.create|token.revoke|profile.change|login|login.fail|password.change|password.reset|index.rebuild|comment.add|comment.resolve|comment.reopen|comment.delete`.
+`action` ∈ `page.read|page.create|page.save|page.revert|page.sign|page.presign|page.join|page.move|page.delete|page.restore|page.purge|page.publish|patient.merge|media.attach|maintenance.run|settings.change|tags.dictionary|export|report.deliver|dicom.file|share.create|share.use|ai.call|ai.refused|ai.test|token.create|token.revoke|profile.change|login|login.fail|login.password|login.mfa_fail|auth.mfa_enroll|auth.mfa_disable|auth.mfa_reset|auth.mfa_recovery_used|auth.mfa_recovery_new|auth.device_trust|auth.device_revoke|auth.sessions_revoked|password.change|password.reset|index.rebuild|comment.add|comment.resolve|comment.reopen|comment.delete`.
 `comment.*` (2026-10-19, D52) carry the pid and the comment's `id`, never its text or the path (invariant 8).
 Action-specific fields are added to the line (`to` for a revert, `format`
 for an export; `ai_action`, `provider`, `context`, `ms`, `usage`, `failover` and on failure `reason`
@@ -866,6 +866,22 @@ Disk-authoritative (D36), written atomically by `Auth\FlatFileUserStore`. `radio
 owner sets it (Admin → Users). `grants` holds only what an owner granted: the account's own namespace
 `users:{username}` (D46) is implied by the username and never written here. `groups` (D47, absent = none) lists group names (§10b); `FlatFileUserStore` resolves them on read and never writes the result back, so `grants` stays only what was granted to this account. A name with no `data/groups/` file resolves to nothing (`doctor` warns). `radiologist` is true when the account's own flag or any group's is; an account that is not a radiologist has its grants on `reports`/`reports:*` dropped when read. `full_name`,
 `display_name` and `title` are optional (empty string when unset, absent in records written before they existed).
+
+`security` (D69, absent or `{}` = none, cleaned by `Auth\SecurityRecord`):
+
+```json
+"security":{"secret":"v1:…","enabled":"2026-12-17T10:00:00+02:00","last_step":59393402,
+ "recovery":["<sha256>","…"],
+ "devices":[{"id":"9f2c…(16 hex)","hash":"<sha256>","label":"Firefox · Windows","created":"…","last_used":"…","expires":1797500000}],
+ "sessions_after":1765965000}
+```
+
+`secret` (and `pending`, during set-up) is the TOTP secret sealed with sodium secretbox under a key
+derived from `auth.session_secret` (`v1:` + base64 of nonce and box): a new session secret makes it
+unreadable, so the account then signs in with a recovery code or is reset (`user:2fa-reset`).
+`last_step` is the last TOTP time step accepted (a code is good once). `recovery` and each device's
+`hash` are sha256 of a random code or cookie secret, never the value. An expired device is dropped on
+the next write. `sessions_after` (Unix time): a session cookie whose `iat` is older is refused.
 `display_name` is the *short name* the app calls the account by (bylines, the greeting, comments, lists; the
 username when empty, `User::shortName()`); `full_name` (2026-10-22) is the name a report is signed with and the
 signer block prints, with `title` (`User::signatureName()`: `full_name`, else `display_name`, else the username).

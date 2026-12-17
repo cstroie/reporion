@@ -34,7 +34,8 @@ A **404** means "not there for you". It never says whether a page exists.
 
 - **Profile** (avatar menu → Profile) shows your kind, your groups and every namespace you reach, and where each comes from. You also set:
   - your **signature** (the name and title on reports you sign);
-  - your **password**;
+  - your **password** (changing it signs you out everywhere else and forgets trusted browsers);
+  - **two-step sign-in** (Profile → Two-step sign-in, D69): scan the QR code with any authenticator app (Google Authenticator, Aegis, FreeOTP…), confirm one code, and keep the 10 recovery codes it shows once. Signing in then asks for a code after the password; tick *Trust this browser for 30 days* to skip it on that browser. Trusted browsers are listed there and can be removed; *Sign out everywhere else* ends every other session;
   - **API tokens** (`read` or `write`, for scripts using `/api/v1` and exports; a token acts as you).
 - **New page:** pick a path, and optionally **Start from** a template. Page templates come from `templates:pages`; a radiologist also sees the report templates. The template is copied in, and nothing links back to it.
 - **Your own namespace** `users:{you}` is always yours to write. Pages start `private`.
@@ -74,6 +75,7 @@ Set access once per kind of person, not per account. A suggested start:
 ### The rest
 - **Page templates:** put pages under `templates:pages:` and give the writers `templates:pages:viewer`.
 - **Assistant per namespace:** in Admin → AI → *Which prompts serve which pages*, add a row: the namespace (`wiki`) and its profile (`writing`). The prompts are pages under `ai:profiles:writing:`. The most specific namespace wins.
+- **Two-step sign-in:** the account page shows whether it is on and offers *Reset two-step sign-in* for a lost phone (it also forgets trusted browsers and ends the account's sessions). `auth.require_2fa` in `conf/local.php` (`owners`, `radiologists` or `all`) makes the covered accounts set it up before anything else. Setting someone's password here ends their sessions too.
 - **Audit:** account and group changes are logged as `user.create|access|deactivate|reactivate`, `group.create|update|delete` and `password.reset`. Logs record field names only, never values.
 - **`bin/reporion doctor`** warns when an account names a group that no longer exists.
 
@@ -91,3 +93,5 @@ Set access once per kind of person, not per account. A suggested start:
 | "Only a radiologist may sign" (403) | An owner who is not a radiologist | Tick Radiologist |
 | *Start from* is missing or has no page templates | No readable pages under `templates:pages` | Add pages there and grant `templates:pages:viewer` |
 | No assistant on a page | No profile for that namespace, or no write access | Admin → AI → *Which prompts serve which pages* |
+| Lost the phone for two-step sign-in | — | Sign in with a recovery code; or an owner uses *Reset two-step sign-in* on the account page; or, on the server, `bin/reporion user:2fa-reset --username=<u>` |
+| Every page goes to *Two-step sign-in* | `auth.require_2fa` covers the account and it has not set it up | Set it up there |

@@ -171,6 +171,16 @@ Quote the hash: it contains `$` characters the shell would expand. More accounts
 (`--grant=reports:mri:editor`, `--grant=reports:viewer`) and password resets are then managed in
 Admin → Users.
 
+Two-step sign-in (D69) is set up by each account on Profile → Two-step sign-in. To require it, set
+`auth.require_2fa` in `conf/local.php` (`owners`, `radiologists` or `all`). An owner locked out with no
+phone and no recovery code gets back in from the server:
+
+```sh
+sudo -u www-data bin/reporion user:2fa-reset --username=<name>
+```
+
+Keep `auth.session_secret` stable: the authenticator secrets are encrypted with a key derived from it.
+
 ## 5. Checks
 
 ```sh
