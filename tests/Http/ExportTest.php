@@ -366,6 +366,7 @@ final class ExportTest extends HttpTestCase
     {
         $created = json_decode($this->owner('POST', '/api/v1/pages', [
             'path' => $path, 'meta' => $this->meta($visibility) + ['pacs_accession' => 'PX7799'], 'body' => "## Descriere\n\nText.\n",
+            'acknowledge' => true,
         ])->body, true);
         self::assertSame(200, $this->owner('POST', '/api/v1/pages/' . $path . '/sign', ['parafa' => 'P-9'])->status);
 
