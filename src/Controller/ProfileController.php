@@ -13,12 +13,14 @@ use Reporion\Auth\ApiTokens;
 use Reporion\Auth\GroupStoreInterface;
 use Reporion\Auth\Pins;
 use Reporion\Auth\SavedViews;
+use Reporion\Auth\TwoFactor;
 use Reporion\Auth\User;
 use Reporion\Auth\UserStoreInterface;
 use Reporion\Exception\PageNotFoundException;
 use Reporion\Http\ChromeVars;
 use Reporion\Http\Request;
 use Reporion\Http\Response;
+use Reporion\Http\Session;
 use Reporion\Http\Theme;
 use Reporion\Http\View;
 use Reporion\Index\IndexInterface;
@@ -31,9 +33,10 @@ use Reporion\Index\IndexInterface;
  * /profile/tokens/{id}/revoke: roadmap phase 13); and changing their own
  * password, which needs the current one.
  *
- * Sessions are signed cookies with no password version in them, so a
- * password change does not end other open sessions; they expire on their
- * own lifetime.
+ * A password change ends every other session of the account and forgets
+ * its trusted browsers (D69: the account's `sessions_after`), and issues
+ * this one again. Two-factor sign-in is GET /profile/2fa
+ * (Controller\TwoFactorController).
  */
 final class ProfileController
 {
@@ -45,6 +48,8 @@ final class ProfileController
         private readonly AuditLog $audit,
         private readonly ApiTokens $tokens,
         private readonly ?GroupStoreInterface $groups = null,
+        private readonly ?Session $session = null,
+        private readonly ?TwoFactor $twoFactor = null,
     ) {
     }
 
@@ -221,10 +226,16 @@ final class ProfileController
             return $this->render($request, $principal, error: $error, saved: false, errorField: $errorField);
         }
 
-        $this->users->save($principal->with(passwordHash: password_hash($new, \PASSWORD_ARGON2ID)));
+        $user = $this->users->save($principal->with(passwordHash: password_hash($new, \PASSWORD_ARGON2ID)));
         $this->audit->record('password.change', $principal->username, $request);
+        $response = Response::redirect($request->basePath . '/profile?saved=1');
+        // Everywhere else signed out, trusted browsers forgotten, this session issued again (D69)
+        if ($this->twoFactor !== null && $this->session !== null) {
+            $this->twoFactor->endSessions($this->twoFactor->revokeDevices($user));
+            $response = $response->withCookie($this->session->loginCookieHeader($user->username, $request->secure));
+        }
 
-        return Response::redirect($request->basePath . '/profile?saved=1');
+        return $response;
     }
 
     /** Why a new password is not acceptable, or null when it is */
@@ -268,6 +279,8 @@ final class ProfileController
             'scopes' => ApiTokens::SCOPES,
             'minLength' => self::MIN_PASSWORD_LENGTH,
             'basePath' => $request->basePath,
+            'mfaEnabled' => $this->twoFactor?->isEnabled($principal) ?? false,
+            'mfaAvailable' => $this->twoFactor !== null,
         ] + ChromeVars::shell($request, $principal, $this->index, ''), t('profile.title')), $status);
     }
 }

@@ -3,12 +3,13 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * GET /profile (Controller\ProfileController): content only, in the app
- * shell. From design/mockup/WikiProfile.dc.html, what D35 keeps (no 2FA) and
- * phase 13 adds: the account's own signature details and API tokens.
+ * shell. From design/mockup/WikiProfile.dc.html, what D35 keeps and
+ * phase 13 adds: the account's own signature details and API tokens; D69
+ * adds a link to two-step sign-in (/profile/2fa).
  *
  * Variables in scope: Reporion\Auth\User $account; ?string $error; bool $saved;
  * ?string $notice, $signatureError, $tokenError, $newToken (shown once);
- * list<string> $scopes; int $minLength; string $basePath; list<array{…}> $access (AccessSummary::rows(),
+ * list<string> $scopes; int $minLength; string $basePath; bool $mfaEnabled, $mfaAvailable; list<array{…}> $access (AccessSummary::rows(),
  * what counts only)
  */
 
@@ -86,6 +87,13 @@ $b = $e($basePath);
 <footer><button class="btn btn-primary" type="submit"><i class="ph ph-check"></i><?= $e(t('profile.signature_save')) ?></button></footer>
 </form>
 </div>
+
+<?php if ($mfaAvailable ?? false): ?>
+<div class="wk-panel" id="mfa">
+<header class="wk-panel-h"><hgroup><h2 class="wk-eyebrow"><?= $e(t('profile.mfa')) ?></h2><p class="wk-dim"><?= $e(t(($mfaEnabled ?? false) ? 'profile.mfa_on' : 'profile.mfa_off')) ?></p></hgroup>
+<a class="btn btn-secondary btn-sm" href="<?= $b ?>/profile/2fa"><i class="ph ph-shield-check" aria-hidden="true"></i><?= $e(t('profile.mfa_manage')) ?></a></header>
+</div>
+<?php endif; ?>
 
 <div class="wk-panel">
 <header class="wk-panel-h"><hgroup><h2 class="wk-eyebrow"><?= htmlspecialchars(t('profile.password'), ENT_QUOTES) ?></h2></hgroup></header>

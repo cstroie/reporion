@@ -63,6 +63,7 @@ use Reporion\Controller\SignController;
 use Reporion\Controller\SimilarController;
 use Reporion\Controller\StatsController;
 use Reporion\Controller\ThemeController;
+use Reporion\Controller\TwoFactorController;
 use Reporion\Controller\TimelineController;
 use Reporion\Controller\VisibilityController;
 use Reporion\Controller\WritingAidsController;
@@ -212,7 +213,7 @@ final class Kernel
      */
     private const DEFAULTS = [
         'site' => ['title' => 'Reporion', 'tagline' => 'Imaging reports', 'base_url' => '', 'home_page' => 'site:home'],
-        'auth' => ['session_name' => 'reporion', 'session_lifetime' => 86400, 'remember_lifetime' => 2592000],
+        'auth' => ['session_name' => 'reporion', 'session_lifetime' => 86400, 'remember_lifetime' => 2592000, 'require_2fa' => 'off'],
         'pages' => ['trash_purge_days' => 30],
         'accession' => ['pattern' => '{SITE}-{MOD}-{yy}-{seq}', 'seq_pad' => 4],
         'media' => ['max_bytes' => 8388608],
@@ -684,6 +685,7 @@ final class Kernel
         // Two-factor sign-in (D69): its secrets sealed with a key derived from the session secret
         $twoFactor = new TwoFactor($users, (string) $config['auth']['session_secret']);
         $auth = new AuthController($users, $session, $audit, $throttle, $twoFactor);
+        $twoFactorProfile = new TwoFactorController($twoFactor, $session, $index, $audit, (string) ($config['site']['title'] ?? 'Reporion'), (string) $config['auth']['require_2fa'], $throttle);
         $theme = new ThemeController();
         $notes = new NotesController();
         $signing = new Signing($storage, $schemas, $audit);
@@ -796,7 +798,7 @@ final class Kernel
             (array) ($config['export'] ?? []),
             new \Reporion\Service\HeadChildren($index, $storage, $render),
         );
-        $profile = new ProfileController($users, $index, $audit, $apiTokens, $groups);
+        $profile = new ProfileController($users, $index, $audit, $apiTokens, $groups, $session, $twoFactor);
         $adminTrash = new AdminTrashController($storage, $audit);
         $indexMaintenance = new IndexMaintenance($storage, $index, (string) $config['paths']['data'], $audit->directory());
         $adminIndex = new AdminIndexController($indexMaintenance, $audit);
@@ -1140,6 +1142,20 @@ final class Kernel
             => $profile->show($request, $session->principal($request)));
         $router->post('/profile/password', static fn (Request $request, array $params): Response
             => $profile->changePassword($request, $session->principal($request)));
+        $router->get('/profile/2fa', static fn (Request $request, array $params): Response
+            => $twoFactorProfile->show($request, $session->principal($request)));
+        $router->post('/profile/2fa/setup', static fn (Request $request, array $params): Response
+            => $twoFactorProfile->setup($request, $session->principal($request)));
+        $router->post('/profile/2fa/confirm', static fn (Request $request, array $params): Response
+            => $twoFactorProfile->confirm($request, $session->principal($request)));
+        $router->post('/profile/2fa/recovery', static fn (Request $request, array $params): Response
+            => $twoFactorProfile->recovery($request, $session->principal($request)));
+        $router->post('/profile/2fa/disable', static fn (Request $request, array $params): Response
+            => $twoFactorProfile->disable($request, $session->principal($request)));
+        $router->post('/profile/2fa/devices/{id}/revoke', static fn (Request $request, array $params): Response
+            => $twoFactorProfile->revokeDevice($request, $params['id'], $session->principal($request)));
+        $router->post('/profile/sessions/end', static fn (Request $request, array $params): Response
+            => $twoFactorProfile->endSessions($request, $session->principal($request)));
         $router->post('/profile/pins', static fn (Request $request, array $params): Response
             => $profile->togglePin($request, $session->principal($request)));
         $router->post('/profile/views', static fn (Request $request, array $params): Response

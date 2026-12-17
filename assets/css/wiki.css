@@ -741,6 +741,12 @@ details.wk-meta[open] > summary.wk-meta-h .wk-eyebrow::before { transform: rotat
 .wk-auth-card p { font-size: var(--text-xs); margin: var(--space-3) 0 0; color: var(--color-dim); }
 .wk-auth-facts { display: flex; gap: var(--space-4); margin-top: var(--space-6); font-size: var(--text-sm); }
 .wk-auth-alt { display: grid; gap: var(--space-2); margin-top: var(--space-4); }
+/* Two-factor set-up (D69, templates/profile-2fa.php) */
+.wk-mfa-steps { display: grid; gap: var(--space-4); padding-left: var(--space-5); margin: 0; }
+.wk-mfa-qr { width: 200px; max-width: 100%; margin: var(--space-3) 0; background: #fff; padding: var(--space-2); border-radius: var(--radius-sm, 4px); }
+.wk-mfa-qr:empty { display: none; }
+.wk-mfa-qr svg { display: block; width: 100%; height: auto; }
+.wk-mfa-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--space-2) var(--space-4); list-style: none; padding: 0; margin: 0; font-size: var(--text-md, 1rem); }
 /* Sign-in (templates/login.php): the brand is the icon left of the name with the tagline under them, centred in its column; below 1280px the column is a band above the panel */
 .wk-login .wk-auth-brand {
   display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; align-items: center;
