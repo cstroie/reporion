@@ -44,7 +44,7 @@ declare(strict_types=1);
 <small class="wk-dim wk-text-sm"><?= htmlspecialchars(t('auth.mfa_recovery_hint'), ENT_QUOTES) ?></small>
 </div>
 <div class="field">
-<label class="radio"><input type="checkbox" name="trust" value="1"> <?= htmlspecialchars(t('auth.mfa_trust'), ENT_QUOTES) ?></label>
+<label class="radio"><input type="checkbox" name="trust" value="1"><span class="dot" aria-hidden="true"></span><span><?= htmlspecialchars(t('auth.mfa_trust'), ENT_QUOTES) ?></span></label>
 </div>
 <button class="btn btn-primary btn-block" type="submit"><i class="ph ph-shield-check" aria-hidden="true"></i><?= htmlspecialchars(t('auth.mfa_submit'), ENT_QUOTES) ?></button>
 <p class="wk-auth-alt"><a href="<?= htmlspecialchars($basePath, ENT_QUOTES) ?>/login"><?= htmlspecialchars(t('auth.mfa_restart'), ENT_QUOTES) ?></a></p>
