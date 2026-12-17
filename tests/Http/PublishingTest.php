@@ -124,6 +124,25 @@ final class PublishingTest extends HttpTestCase
         self::assertSame('unlisted', $this->storage()->read(self::PATH)->visibility);
     }
 
+    /** POST and PUT can carry `visibility` too: a patient page is held there as on PATCH meta (D16, 2026-12-17) */
+    public function testTheApisCreateAndSaveHoldAPatientPageForTheAcknowledgement(): void
+    {
+        $path = 'reports:mri:mioveni:260924-other-subject';
+        $meta = ['title' => 'RM', 'visibility' => 'unlisted', 'patient' => ['name' => 'OTHER SUBJECT']];
+
+        $held = $this->as('owner', 'POST', '/api/v1/pages', (string) json_encode(['path' => $path, 'meta' => $meta, 'body' => 'b']));
+        self::assertSame(409, $held->status);
+        self::assertSame('acknowledge_required', json_decode($held->body, true)['error']['code']);
+        self::assertSame(201, $this->as('owner', 'POST', '/api/v1/pages', (string) json_encode(['path' => $path, 'meta' => $meta, 'body' => 'b', 'acknowledge' => true]))->status);
+
+        $put = ['meta' => ['title' => 'RM', 'visibility' => 'public', 'patient' => ['name' => 'TEST SUBJECT', 'born' => 1970]], 'body' => 'body', 'base_rev' => 1];
+        self::assertSame(409, $this->as('owner', 'PUT', '/api/v1/pages/' . self::PATH, (string) json_encode($put))->status);
+        self::assertSame('private', $this->storage()->read(self::PATH)->visibility);
+        self::assertSame(200, $this->as('owner', 'PUT', '/api/v1/pages/' . self::PATH, (string) json_encode($put + ['acknowledge' => true]))->status);
+        self::assertSame('public', $this->storage()->read(self::PATH)->visibility);
+        self::assertSame(2, substr_count((string) file_get_contents($this->dataRoot . '/audit/' . date('Y-m') . '.ndjson'), '"page.publish"'));
+    }
+
     public function testSignedReportsAreRefusedAndNonWritersGet404(): void
     {
         $this->storage()->sign(self::PATH, 'owner', []);

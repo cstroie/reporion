@@ -239,6 +239,12 @@ final class PagesApiController
             return ApiResponse::error(404, 'not_found', 'Not found.');
         }
 
+        // D16 (2026-12-17): a patient page written straight to public or unlisted asks for the acknowledgement, as PATCH meta does
+        $exposedAs = self::exposedPatientPage($path, $meta, 'private');
+        if ($exposedAs !== null && ($fields['acknowledge'] ?? null) !== true) {
+            return self::acknowledgeRequired($path, $meta, $body);
+        }
+
         // A multi-exam report's exams get their accessions now, as on a save (phase 12, D20)
         $meta = $this->examAccessions->fill($path, $meta);
         $meta = ConclusionSummary::fill($path, $meta, $body);
@@ -256,6 +262,9 @@ final class PagesApiController
         // A page the assistant proposed (Studio's template, D8): its note says so, and so does the audit line
         $assisted = self::assisted(self::note($fields));
         $this->audit->record('page.create', $principal->username, $request, $record->pid, $record->path, $record->rev, extra: $assisted !== [] ? ['assisted' => $assisted] : []);
+        if ($exposedAs !== null) {
+            $this->audit->record('page.publish', $principal->username, $request, $record->pid, $record->path, $record->rev, extra: ['acknowledged' => true, 'visibility' => $exposedAs]);
+        }
 
         return $this->recordResponse($record, 201);
     }
@@ -301,13 +310,19 @@ final class PagesApiController
         }
         $minor = ($fields['minor'] ?? false) === true;
 
+        try {
+            $previous = $this->storage->read($path);
+        } catch (PageNotFoundException) {
+            $previous = null;
+        }
+        $previousBody = $previous?->body;
+        // D16 (2026-12-17): as on a create
+        $exposedAs = self::exposedPatientPage($path, $meta, $previous?->visibility ?? 'private');
+        if ($exposedAs !== null && ($fields['acknowledge'] ?? null) !== true) {
+            return self::acknowledgeRequired($path, $meta, $body);
+        }
         // An exam added since the last save gets its accession now (phase 12, D20)
         $meta = $this->examAccessions->fill($path, $meta);
-        try {
-            $previousBody = $this->storage->read($path)->body;
-        } catch (PageNotFoundException) {
-            $previousBody = null;
-        }
         $meta = ConclusionSummary::fill($path, $meta, $body, $previousBody);
         if (\Reporion\Service\Library\Library::refusesText($path, $meta, $body, $this->libraryNamespace, $previousBody)) {
             return ApiResponse::error(422, 'patient_data', t('library.err_text_patient'));
@@ -329,8 +344,34 @@ final class PagesApiController
             ], 409);
         }
         $this->audit->record('page.save', $principal->username, $request, $record->pid, $record->path, $record->rev);
+        if ($exposedAs !== null) {
+            $this->audit->record('page.publish', $principal->username, $request, $record->pid, $record->path, $record->rev, extra: ['acknowledged' => true, 'visibility' => $exposedAs]);
+        }
 
         return $this->recordResponse($record, 200);
+    }
+
+    /**
+     * The visibility a write would expose a patient page at (Publishing::exposes()
+     * on a report path or a `patient` block), else null. Only patient pages are
+     * held on POST and PUT; any page is on PATCH meta.
+     *
+     * @param array<string, mixed> $meta
+     */
+    private static function exposedPatientPage(string $path, array $meta, string $from): ?string
+    {
+        $to = $meta['visibility'] ?? null;
+
+        return \is_string($to) && Publishing::isPatientPage($path, $meta) && Publishing::exposes($path, $meta, $from, $to) ? $to : null;
+    }
+
+    /** @param array<string, mixed> $meta */
+    private static function acknowledgeRequired(string $path, array $meta, string $body): Response
+    {
+        return ApiResponse::json([
+            'error' => ['code' => 'acknowledge_required', 'message' => 'Making this page public, or a patient page unlisted, needs "acknowledge": true.'],
+            'preview' => Publishing::previewOf($path, $meta, 0, $body),
+        ], 409);
     }
 
     /**
