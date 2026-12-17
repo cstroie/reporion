@@ -216,6 +216,7 @@ ai:                                  # the AI assistant (phase 15), edited in Ad
   namespaces: [reports]              # where the Assistant is offered (prefix match)
   fallback_profile: default          # the profile for every other page; '' or absent: none there
   profile_map: {}                    # {namespace: profile}, e.g. {reports:mri: mri} (D47, Admin → AI routing table, 2026-10-14: rows of namespace + profile, saved as these four settings)
+  eu_only: false                     # 2026-12-17: only outside servers whose `region` is eu are called (EgressGuard, `egress_region` otherwise); this network always
   server_map: {}                     # {namespace: slot}, e.g. {library: 2} (2026-11-01, the routing table's Server column): the server a namespace's Assistant asks; the most specific wins, the rest use `server`; an action's `{server}:{alias}` Model cell still wins
   embed_server: 1                    # Similar reports (phase 34e): the server of the one embedding model; null: off
   embed_model: 'nomic-embed-text'    # its model name: one for the instance, not one per server
@@ -234,6 +235,7 @@ ai:                                  # the AI assistant (phase 15), edited in Ad
       api_key: ''                    # if the server needs one: never shown back; the file is 0640
       timeout: 120                   # seconds
       external_ack: false            # the owner's yes that de-identified text may leave for it
+      region: ''                     # 2026-12-17: where an outside server keeps the data, as its terms say: '' not stated | eu | non_eu
       fallback: ''                   # another slot (1–6) when this one cannot answer: 34f
       model_filter: ''               # which models its lists show: `free`, `qwen|llama` (any case) or /…/i (33c)
       tiers:                         # per model alias; '' = not sent, the server decides
@@ -791,7 +793,7 @@ namespace show under its text: `list` (cards; the default, also for an unset or 
 `action` ∈ `page.read|page.create|page.save|page.revert|page.sign|page.presign|page.join|page.move|page.delete|page.restore|page.purge|page.publish|patient.merge|media.attach|maintenance.run|settings.change|tags.dictionary|export|report.deliver|dicom.file|share.create|share.use|ai.call|ai.refused|ai.test|token.create|token.revoke|profile.change|login|login.fail|login.password|login.mfa_fail|auth.mfa_enroll|auth.mfa_disable|auth.mfa_reset|auth.mfa_recovery_used|auth.mfa_recovery_new|auth.device_trust|auth.device_revoke|auth.sessions_revoked|password.change|password.reset|index.rebuild|comment.add|comment.resolve|comment.reopen|comment.delete`.
 `comment.*` (2026-10-19, D52) carry the pid and the comment's `id`, never its text or the path (invariant 8).
 Action-specific fields are added to the line (`to` for a revert, `format`
-for an export; `ai_action`, `provider`, `context`, `ms`, `usage`, `failover` and on failure `reason`
+for an export; `ai_action`, `prompt_sha` (the first 12 hex of sha256 of the prompt's system and user text: which wording answered, 2026-12-17), `provider`, `context`, `ms`, `usage`, `failover` and on failure `reason`
 (and `status`) for `ai.call`, one line per try: a retry's carries `attempt` (2–4, 2026-10-09): never the prompt or the answer, invariant 8; `rules`/`ai` counts for `page.presign`;
 the byte count for `dicom.file`). `login.fail` names the attempted username only when it is username-shaped
 anything else is recorded as `(invalid)`, so a password typed into the wrong field never lands

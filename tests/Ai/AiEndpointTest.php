@@ -86,6 +86,7 @@ final class AiEndpointTest extends HttpTestCase
         $audit = (string) file_get_contents($this->dataRoot . '/audit/' . date('Y-m') . '.ndjson');
         self::assertStringContainsString('"ai.call"', $audit);
         self::assertStringContainsString('"ai_action":"conclusion"', $audit);
+        self::assertMatchesRegularExpression('/"prompt_sha":"[0-9a-f]{12}"/', $audit, 'which wording of the prompt answered');
         self::assertStringNotContainsString('menisc', $audit, 'never the text');
         self::assertStringNotContainsString('Concluzie', $audit, 'never the answer');
     }

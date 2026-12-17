@@ -89,6 +89,8 @@ final class InstanceSettings
         'ai.profile_map' => 'profile_map',
         // A server per namespace (2026-11-01), over the server in use where more specific: `namespace = slot` lines
         'ai.server_map' => 'server_map',
+        // Only outside AI servers stated to keep data in the EU are called (2026-12-17, EgressGuard)
+        'ai.eu_only' => 'bool',
         // Similar reports (phase 34e): the one embedding model: a server and its model name
         'ai.embed_server' => 'slot_or_none',
         'ai.embed_model' => 'model',
@@ -447,6 +449,7 @@ final class InstanceSettings
             'tokens' => ctype_digit($text) && (int) $text >= 0 && (int) $text <= 200000 ? (int) $text : $fail(),
             'top_k' => ctype_digit($text) && (int) $text >= 1 && (int) $text <= 1000 ? (int) $text : $fail(),
             'api' => \in_array($text, AiConfig::APIS, true) ? $text : $fail(),
+            'region' => \in_array($text, AiConfig::REGIONS, true) ? $text : $fail(),
             'effort' => \in_array($text, AiConfig::EFFORTS, true) ? $text : $fail(),
             'num_ctx' => ctype_digit($text) && (int) $text >= 512 && (int) $text <= 2000000 ? (int) $text : $fail(),
             'extra_json' => self::validExtra($text, $fail),
@@ -620,6 +623,8 @@ final class InstanceSettings
                 'api_key' => $key,
                 'timeout' => $in('ai.timeout', 'seconds', ($row['timeout'] ?? '') === '' ? '120' : $row['timeout']),
                 'external_ack' => $in('ai.external_ack', 'bool', $row['external_ack'] ?? ''),
+                // Where it keeps and processes data, as the owner states it (2026-12-17): '' not stated, eu, non_eu
+                'region' => $in('ai.region', 'region', $row['region'] ?? ''),
                 // Where a request goes when this server cannot answer (phase 34f): another slot, or none
                 'fallback' => self::blank($row['fallback'] ?? '') ? '' : ((string) $row['fallback'] === (string) ($i + 1) ? $in('ai.fallback', 'never', '') : $in('ai.fallback', 'slot', $row['fallback'])),
                 // Which models its listings show (phase 33c)

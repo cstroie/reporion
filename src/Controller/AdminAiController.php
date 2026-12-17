@@ -187,6 +187,7 @@ final class AdminAiController
             $changes['ai.server'] = $fields['ai_server'] ?? '';
         } else {
             $changes['ai.servers'] = $fields['servers'] ?? [];
+            $changes['ai.eu_only'] = $fields['ai_eu_only'] ?? '';
         }
 
         try {

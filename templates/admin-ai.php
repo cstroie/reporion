@@ -196,7 +196,7 @@ $serverOptions = static function (string $selected, ?string $blank) use ($server
 <details class="wk-ai-server" name="ai-server"<?= $active ? ' data-on="1" open' : '' ?>>
 <summary class="wk-ai-server-h"><span class="wk-ai-slot"><?= $i + 1 ?></span><b><?= $e((string) $server['name']) ?></b>
 <span class="wk-mono wk-dim"><?= ($server['endpoint'] ?? '') !== '' ? $e((string) parse_url((string) $server['endpoint'], PHP_URL_HOST)) . ' · ' . $e((string) (($server['tiers']['normal']['model'] ?? '') !== '' ? $server['tiers']['normal']['model'] : 'n/a')) : $e(t('admin.ai.empty')) ?></span>
-<?php if ($active): ?><span class="wk-chip wk-chip-on"><?= $e(t('admin.ai.in_use_short')) ?></span><?php endif; ?><?php if (($server['external_ack'] ?? false) === true): ?><span class="wk-chip"><?= $e(t('admin.ai.external')) ?></span><?php endif; ?></summary>
+<?php if ($active): ?><span class="wk-chip wk-chip-on"><?= $e(t('admin.ai.in_use_short')) ?></span><?php endif; ?><?php if (($server['external_ack'] ?? false) === true): ?><span class="wk-chip"><?= $e(t('admin.ai.external')) ?></span><?php if (($server['region'] ?? '') !== 'eu'): ?><span class="wk-chip wk-chip-warn" title="<?= $e(t('admin.ai.region_warn')) ?>"><i class="ph ph-warning" aria-hidden="true"></i><?= $e(t('admin.ai.region.' . (($server['region'] ?? '') === '' ? 'unset' : 'non_eu'))) ?></span><?php endif; ?><?php endif; ?></summary>
 <div class="wk-ai-server-body">
 <label><?= $e(t('admin.ai.server_name')) ?><input class="input" type="text" name="<?= $n ?>[name]" value="<?= $e((string) $server['rawName']) ?>" maxlength="40" placeholder="<?= $e('Server ' . ($i + 1)) ?>"></label>
 <label><?= $e(t('admin.ai.endpoint')) ?><input class="input wk-mono" type="url" name="<?= $n ?>[endpoint]" value="<?= $e((string) ($server['endpoint'] ?? '')) ?>" placeholder="<?= $e(t('admin.ai.endpoint_hint')) ?>"><small><?= $e(t('admin.ai.endpoint_help')) ?></small></label>
@@ -239,6 +239,10 @@ $serverOptions = static function (string $selected, ?string $blank) use ($server
 </div>
 <small class="wk-dim"><?= $e(t('admin.ai.fallback_help')) ?></small>
 <label class="wk-ai-server-check"><span><input type="checkbox" name="<?= $n ?>[external_ack]" value="1"<?= ($server['external_ack'] ?? false) === true ? ' checked' : '' ?>> <?= $e(t('admin.ai.external_ack')) ?></span></label>
+<?php /* 2026-12-17: where an outside server keeps the data, as its provider's terms say (EgressGuard, ai.eu_only) */ ?>
+<label><?= $e(t('admin.ai.region')) ?><select class="input" name="<?= $n ?>[region]">
+<?php foreach (\Reporion\Service\Ai\AiConfig::REGIONS as $region): ?><option value="<?= $e($region) ?>"<?= (string) ($server['region'] ?? '') === $region ? ' selected' : '' ?>><?= $e(t('admin.ai.region.' . ($region === '' ? 'unset' : $region))) ?></option><?php endforeach; ?>
+</select><small><?= $e(t('admin.ai.region_help')) ?></small></label>
 <?php if ($server['keySet']): ?><label class="wk-ai-server-check"><span><input type="checkbox" name="<?= $n ?>[remove_api_key]" value="1"> <?= $e(t('admin.ai.remove_api_key')) ?></span></label><?php endif; ?>
 <?php /* Phase 33c: from the card's *saved* settings, no report text: assets/js/admin-ai.js; hidden without JavaScript */ ?>
 <div class="wk-ai-server-actions" data-ai-card="<?= $i + 1 ?>" hidden>
@@ -268,6 +272,7 @@ $serverOptions = static function (string $selected, ?string $blank) use ($server
 ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
 <script src="<?= $e(\Reporion\Support\Asset::url($basePath, 'js/admin-ai.js')) ?>" defer></script>
 <?php if ($models !== []): ?><datalist id="ai-models"><?php foreach ($models as $model): ?><option value="<?= $e((string) $model) ?>"><?php endforeach; ?></datalist><?php endif; ?>
+<label class="wk-ai-server-check"><span><input type="checkbox" name="ai_eu_only" value="1"<?= $ai->euOnly ? ' checked' : '' ?>> <?= $e(t('admin.ai.eu_only')) ?></span><small><?= $e(t('admin.ai.eu_only_help')) ?></small></label>
 <footer><button class="btn btn-primary" type="submit"><i class="ph ph-check"></i><?= $e(t('admin.settings.save')) ?></button></footer>
 </form>
 </div>

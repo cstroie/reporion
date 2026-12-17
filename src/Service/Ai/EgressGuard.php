@@ -18,6 +18,11 @@ use Reporion\Exception\AiException;
  * (A host allow-list next to it was dropped, 2026-09-27: the owner edits
  * the address and the list on the same form, so the acknowledgement is
  * the decision.)
+ *
+ * Data region (2026-12-17, docs/compliance-analysis.md G2): with `ai.eu_only`
+ * on, an outside server is called only when the owner has stated it keeps
+ * the data in the EU (`region: eu`); one stated elsewhere or not stated is
+ * refused (`egress_region`). Local servers are never asked.
  */
 final class EgressGuard
 {
@@ -33,7 +38,7 @@ final class EgressGuard
     /**
      * @throws AiException egress_denied, or bad_endpoint for a URL that is not http(s)
      */
-    public function assertAllowed(string $url, bool $externalAck): void
+    public function assertAllowed(string $url, bool $externalAck, string $region = '', bool $euOnly = false): void
     {
         $host = self::host($url);
         if ($this->isLocal($host)) {
@@ -41,6 +46,9 @@ final class EgressGuard
         }
         if (!$externalAck) {
             throw new AiException('egress_denied', 'The AI server is outside this network and not allowed');
+        }
+        if ($euOnly && $region !== 'eu') {
+            throw new AiException('egress_region', 'Only AI servers that keep data in the EU are allowed, and this one is not marked so');
         }
     }
 

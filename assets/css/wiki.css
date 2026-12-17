@@ -377,6 +377,7 @@ label > small:not(.wk-field-error), .radio > span > small { font-size: var(--tex
 .wk-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .wk-chip { display: inline-flex; align-items: center; gap: var(--space-2); font-family: var(--font-mono); font-size: var(--text-xs); padding: var(--space-1) 9px; border-radius: 1284.5px; border: 1px solid var(--color-divider); cursor: default; } /* (mockup) */
 .wk-chip-on { border-color: var(--color-accent); color: var(--color-accent); } /* (mockup) */
+.wk-chip-warn { border-color: var(--state-warn); color: var(--state-warn); }
 .wk-dim { color: color-mix(in srgb, var(--color-text) 52%, transparent); }
 .wk-eyebrow {
   font-size: var(--text-xs);

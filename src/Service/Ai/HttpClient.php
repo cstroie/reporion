@@ -48,7 +48,7 @@ final class HttpClient
         // $fromRoot: the server's root, without the endpoint's `/v1` (some speech servers list voices there)
         $base = $this->base !== '' ? $this->base : $this->config->endpoint;
         $url = ($fromRoot ? preg_replace('#/v\d+/?$#', '', $base) : $base) . $path;
-        $this->egress->assertAllowed($url, $this->config->externalAck);
+        $this->egress->assertAllowed($url, $this->config->externalAck, $this->config->region, $this->config->euOnly);
 
         $context = stream_context_create([
             'http' => [

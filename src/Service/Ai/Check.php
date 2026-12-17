@@ -46,7 +46,7 @@ final class Check
                 throw new AiException('not_configured', 'Not configured: enable it and set the server address and model (Admin → AI)');
             }
             $report['external'] = $this->egress->isExternal($ai->endpoint);
-            $this->egress->assertAllowed($ai->endpoint, $ai->externalAck);
+            $this->egress->assertAllowed($ai->endpoint, $ai->externalAck, $ai->region, $ai->euOnly);
             $report['egress'] = 'allowed';
             if ($reachServer) {
                 $all = Providers::for($ai, $this->egress)->models();
@@ -65,7 +65,7 @@ final class Check
             }
             $report['ok'] = true;
         } catch (AiException $e) {
-            $report['egress'] ??= $e->reason === 'egress_denied' ? 'denied' : null;
+            $report['egress'] ??= \in_array($e->reason, ['egress_denied', 'egress_region'], true) ? 'denied' : null;
             // No report text went out here, so the server's own words are safe to show
             $report['error'] = $e->getMessage() . ($e->detail !== '' ? ' (' . $e->detail . ')' : '');
         }
@@ -103,7 +103,7 @@ final class Check
             if ($ai->endpoint === '') {
                 throw new AiException('not_configured', 'This server has no address yet: fill it in and save');
             }
-            $this->egress->assertAllowed($ai->endpoint, $ai->externalAck);
+            $this->egress->assertAllowed($ai->endpoint, $ai->externalAck, $ai->region, $ai->euOnly);
 
             return ['data' => (new OpenAiCompatibleProvider($ai, $this->egress))->voices($model), 'error' => null];
         } catch (AiException $e) {
@@ -161,7 +161,7 @@ final class Check
         if ($ai->endpoint === '') {
             throw new AiException('not_configured', 'This server has no address yet: fill it in and save');
         }
-        $this->egress->assertAllowed($ai->endpoint, $ai->externalAck);
+        $this->egress->assertAllowed($ai->endpoint, $ai->externalAck, $ai->region, $ai->euOnly);
 
         return Providers::for($ai, $this->egress)->models();
     }

@@ -318,6 +318,8 @@ final class Assistant
             if ($prompt !== null) {
                 $this->audit->record('ai.call', $user->username, $request, ($page?->pid ?: null), $page?->path, ($page?->rev ?: null), $reason === null ? 'ok' : 'error', array_filter([
                     'ai_action' => $action->id,
+                    // The prompt's wording, so the answer can be tied to the prompt page's revision
+                    'prompt_sha' => $action->version(),
                     'provider' => $provider->describe($action->model),
                     // Phase 34f: the server could not answer and its fallback did (or was tried)
                     'failover' => $provider instanceof FailoverProvider ? $provider->failover() : null,

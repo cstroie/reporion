@@ -28,7 +28,16 @@ final class AiConfig
     public const SLOTS = 6;
 
     /** What a server carries */
-    public const SERVER_FIELDS = ['name', 'endpoint', 'api', 'api_key', 'timeout', 'external_ack', 'tiers', 'model_filter', 'fallback'];
+    public const SERVER_FIELDS = ['name', 'endpoint', 'api', 'api_key', 'timeout', 'external_ack', 'region', 'tiers', 'model_filter', 'fallback'];
+
+    /**
+     * Where an outside server keeps and processes what it is sent, as the owner
+     * states it from the provider's terms (`ai.servers[i].region`, 2026-12-17):
+     * '' not stated, `eu` in the EU/EEA, `non_eu` elsewhere (a transfer under
+     * GDPR chapter V). With `ai.eu_only` on, only `eu` servers outside this
+     * network are called (EgressGuard).
+     */
+    public const REGIONS = ['', 'eu', 'non_eu'];
 
     /** The protocols a server may speak (`ai.servers[i].api`); `auto` picks one from its address (apiFor()) */
     public const APIS = ['auto', 'openai', 'anthropic', 'ollama'];
@@ -81,6 +90,10 @@ final class AiConfig
         private readonly array $section = [],
         /** The protocol the server speaks: openai, anthropic or ollama (apiFor() has resolved `auto`) */
         public readonly string $api = 'openai',
+        /** REGIONS: where the server says it processes data */
+        public readonly string $region = '',
+        /** `ai.eu_only`: an outside server must be `eu` */
+        public readonly bool $euOnly = false,
     ) {
     }
 
@@ -262,6 +275,8 @@ final class AiConfig
             serverMap: self::serverMap($ai),
             section: $ai,
             api: self::apiFor($endpoint, \is_string($server['api'] ?? null) ? $server['api'] : 'auto'),
+            region: \in_array($server['region'] ?? '', self::REGIONS, true) ? (string) ($server['region'] ?? '') : '',
+            euOnly: ($ai['eu_only'] ?? false) === true,
         );
     }
 

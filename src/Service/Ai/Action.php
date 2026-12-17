@@ -43,6 +43,17 @@ final class Action
     ) {
     }
 
+    /**
+     * Which wording of the prompt answered (2026-12-17): the first 12 hex of
+     * sha256(system NUL prompt), recorded on the `ai.call` audit line as
+     * `prompt_sha`, so an answer can be tied to the prompt page's revision
+     * that held that text (AI Act art. 26 logs; docs/compliance-analysis.md A5)
+     */
+    public function version(): string
+    {
+        return substr(hash('sha256', $this->system . "\0" . $this->prompt), 0, 12);
+    }
+
     /** @return array{id: string, label: string, tooltip: string, icon: string, result: string, section: bool, sectionLabel: string, sectionIcon: string} what the editor needs */
     public function forEditor(): array
     {

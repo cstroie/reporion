@@ -59,13 +59,14 @@ final class AdminAiTest extends HttpTestCase
 
         $ai = (new InstanceSettings($this->dataRoot))->load()['ai'];
         self::assertCount(6, $ai['servers']);
-        self::assertSame(['name' => 'Local', 'endpoint' => 'http://127.0.0.1:8080/v1', 'api' => 'auto', 'api_key' => '', 'timeout' => 90, 'external_ack' => false, 'fallback' => '', 'model_filter' => '', 'tiers' => [
+        self::assertSame(['name' => 'Local', 'endpoint' => 'http://127.0.0.1:8080/v1', 'api' => 'auto', 'api_key' => '', 'timeout' => 90, 'external_ack' => false, 'region' => '', 'fallback' => '', 'model_filter' => '', 'tiers' => [
             'lite' => ['model' => '', 'temperature' => '', 'top_p' => '', 'top_k' => '', 'min_p' => '', 'max_tokens' => '', 'effort' => '', 'num_ctx' => '', 'extra' => []],
             'normal' => ['model' => 'qwen2.5:32b', 'temperature' => 0.2, 'top_p' => 0.9, 'top_k' => '', 'min_p' => '', 'max_tokens' => 2048, 'effort' => '', 'num_ctx' => '', 'extra' => []],
             'expert' => ['model' => '', 'temperature' => '', 'top_p' => '', 'top_k' => '', 'min_p' => '', 'max_tokens' => '', 'effort' => '', 'num_ctx' => '', 'extra' => []],
         ]], $ai['servers'][0], 'per alias (phase 33a), the flat fields of before gone');
         self::assertSame($secret, $ai['servers'][1]['api_key']);
         self::assertTrue($ai['servers'][1]['external_ack']);
+        self::assertFalse($ai['eu_only']);
         self::assertSame(['small', 'big', 'biggest'], array_column($ai['servers'][1]['tiers'], 'model'), 'the three aliases');
         self::assertSame('', $ai['servers'][2]['endpoint'], 'an empty slot');
         self::assertSame('0640', substr(sprintf('%o', fileperms($this->dataRoot . '/settings.yaml')), -4));
@@ -116,6 +117,23 @@ final class AdminAiTest extends HttpTestCase
         self::assertSame([0.2, null, 0], [$config->temperature, $config->topP, $config->maxTokens]);
         self::assertSame(422, $this->request('POST', '/admin/ai/servers', 'owner', $this->servers([['api_key' => 'two words'] + self::SERVER]))->status);
         self::assertSame(422, $this->request('POST', '/admin/ai/server', 'owner', 'ai_server=7')->status, 'six servers');
+    }
+
+    /** 2026-12-17: an outside server's data region; with EU only on, a server not stated `eu` is refused */
+    public function testAnOutsideServersRegionIsSavedAndWarnedAbout(): void
+    {
+        $remote = ['name' => 'Cloud', 'endpoint' => 'https://llm.example.com/v1/chat/completions', 'model' => 'big', 'external_ack' => '1', 'region' => 'non_eu'];
+        self::assertSame(302, $this->request('POST', '/admin/ai/servers', 'owner', $this->servers([self::SERVER, $remote]) . '&ai_eu_only=1')->status);
+
+        $ai = (new InstanceSettings($this->dataRoot))->load()['ai'];
+        self::assertSame('non_eu', $ai['servers'][1]['region']);
+        self::assertTrue($ai['eu_only']);
+        $screen = $this->request('GET', '/admin/ai', 'owner')->body;
+        self::assertStringContainsString('wk-chip-warn', $screen);
+        self::assertStringContainsString('name="ai_eu_only" value="1" checked', $screen);
+
+        $bad = $this->servers([self::SERVER, ['region' => 'mars'] + $remote]);
+        self::assertSame(422, $this->request('POST', '/admin/ai/servers', 'owner', $bad)->status);
     }
 
     public function testTheCheckListsTheServersModelsAndTheProfilesTheirPages(): void
