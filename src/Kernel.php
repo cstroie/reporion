@@ -202,6 +202,10 @@ final class Kernel
                 || $path === '/profile/sessions/end' || str_starts_with($path, '/api/v1/session') || str_starts_with($path, '/assets/')) {
                 return null;
             }
+            // Only a session is held: a request without the session cookie (a bearer token, anonymous) passes
+            if ($request->cookie($session->cookieName()) === null) {
+                return null;
+            }
             try {
                 $user = $session->principal($request);
             } catch (Throwable) {

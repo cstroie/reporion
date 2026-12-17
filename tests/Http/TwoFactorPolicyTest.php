@@ -109,4 +109,16 @@ final class TwoFactorPolicyTest extends HttpTestCase
         self::assertSame(404, $this->handle(new Request('POST', '/admin/users/owner/2fa-reset', cookies: ['reporion' => $ana]))->status);
         self::assertArrayHasKey('secret', $users->find('owner')?->security ?? []);
     }
+
+    public function testAnApiTokenIsNotHeld(): void
+    {
+        $this->config['auth']['require_2fa'] = 'all';
+        $users = new FlatFileUserStore($this->dataRoot);
+        $owner = $users->find('owner');
+        self::assertNotNull($owner);
+        [, $token] = (new \Reporion\Auth\ApiTokens($users))->create($owner, 'script', 'read');
+
+        $response = $this->handle(new Request('GET', '/api/v1/pages', authorization: 'Bearer ' . $token));
+        self::assertSame(200, $response->status);
+    }
 }
