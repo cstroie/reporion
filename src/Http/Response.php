@@ -58,10 +58,35 @@ final class Response
         return new self($this->status, $this->body, [...$this->headers, $name => $value], $this->stream);
     }
 
+    /**
+     * One more Set-Cookie (D69: a sign-in can set the session, a trusted device and clear the
+     * pending step at once). Kept as lines of the one `Set-Cookie` entry; send() emits each.
+     */
+    public function withCookie(string $setCookie): self
+    {
+        $current = $this->headers['Set-Cookie'] ?? '';
+
+        return $this->withHeader('Set-Cookie', $current === '' ? $setCookie : $current . "\n" . $setCookie);
+    }
+
+    /** @return list<string> every Set-Cookie of this response */
+    public function cookies(): array
+    {
+        $all = $this->headers['Set-Cookie'] ?? '';
+
+        return $all === '' ? [] : explode("\n", $all);
+    }
+
     public function send(): void
     {
         http_response_code($this->status);
         foreach ($this->headers as $name => $value) {
+            if ($name === 'Set-Cookie') {
+                foreach (explode("\n", $value) as $cookie) {
+                    header("Set-Cookie: {$cookie}", false);
+                }
+                continue;
+            }
             header("{$name}: {$value}");
         }
         if ($this->stream !== null) {

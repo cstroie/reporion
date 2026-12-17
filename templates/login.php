@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * GET/POST /login (docs/architecture-api.md §2): "a form. Nothing else."
- * D35: multiple accounts, username + password, still no 2FA. Adapted from
- * design/mockup/WikiAuth.dc.html, that mockup also shows an
- * authenticator-code field and an SSO/guest button; those two stay
- * dropped, not omitted by oversight (see docs/BUILD_LOG.md). The username
+ * D35: multiple accounts, username + password. Adapted from
+ * design/mockup/WikiAuth.dc.html; that mockup's authenticator-code field
+ * is the second step's own page since D69 (templates/login-2fa.php), and
+ * its SSO/guest button stays dropped (see docs/BUILD_LOG.md). The username
  * field, dropped in the earlier single-owner port, is back.
  *
  * Variables in scope: bool $error, string $basePath

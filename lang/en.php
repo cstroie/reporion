@@ -86,6 +86,17 @@ return [
     'auth.tagline'        => 'A flat-file wiki for imaging reports: namespaced pages, signed revisions, full-text search across every modality and every site.',
     'auth.submit'         => 'Sign in',
     'auth.signed_out'     => 'Not signed in.',
+    'auth.mfa_title'      => 'Two-step sign-in',
+    'auth.mfa_lead'       => 'Enter the 6-digit code from your authenticator app.',
+    'auth.mfa_code'       => 'Authentication code',
+    'auth.mfa_recovery_hint' => 'Lost your phone? Enter one of your recovery codes instead.',
+    'auth.mfa_trust'      => 'Trust this browser for 30 days',
+    'auth.mfa_submit'     => 'Verify',
+    'auth.mfa_restart'    => 'Start again',
+    'auth.mfa_required'   => 'This account needs its authentication code.',
+    'auth.mfa_invalid'    => 'That code is not right, or was already used.',
+    'auth.mfa_throttled'  => 'Too many wrong codes. Try again in 15 minutes.',
+    'auth.mfa_expired'    => 'The sign-in took too long. Start again.',
 
     // public layout
     'public.unlisted_title' => 'Unlisted pages behave differently.',

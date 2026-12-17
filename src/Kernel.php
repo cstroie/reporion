@@ -11,6 +11,7 @@ use Reporion\Auth\ApiTokens;
 use Reporion\Auth\OAuth;
 use Reporion\Auth\FlatFileGroupStore;
 use Reporion\Auth\FlatFileUserStore;
+use Reporion\Auth\TwoFactor;
 use Reporion\Auth\User;
 use Reporion\Controller\AdminAiController;
 use Reporion\Controller\AdminDataController;
@@ -680,7 +681,9 @@ final class Kernel
             $users,
         );
         // Failed sign-ins, OAuth registrations and redeemed codes (D56 hardening): a status note in data/tmp
-        $auth = new AuthController($users, $session, $audit, $throttle);
+        // Two-factor sign-in (D69): its secrets sealed with a key derived from the session secret
+        $twoFactor = new TwoFactor($users, (string) $config['auth']['session_secret']);
+        $auth = new AuthController($users, $session, $audit, $throttle, $twoFactor);
         $theme = new ThemeController();
         $notes = new NotesController();
         $signing = new Signing($storage, $schemas, $audit);
@@ -835,6 +838,8 @@ final class Kernel
             => $search->search($request, $session->principal($request)));
         $router->get('/login', static fn (Request $request, array $params): Response => $auth->form($request));
         $router->post('/login', static fn (Request $request, array $params): Response => $auth->login($request));
+        $router->get('/login/2fa', static fn (Request $request, array $params): Response => $auth->mfaForm($request));
+        $router->post('/login/2fa', static fn (Request $request, array $params): Response => $auth->mfaVerify($request));
         $router->post('/logout', static fn (Request $request, array $params): Response => $auth->logout($request));
         // The notes app (D55): its shell, worker and manifest; it talks to /api/v1 only
         $router->get('/notes', static fn (Request $request, array $params): Response => $notes->shell($request));
@@ -860,6 +865,7 @@ final class Kernel
         $router->get('/api/v1/session', static fn (Request $request, array $params): Response
             => $auth->apiShow($request, $session->principal($request)));
         $router->post('/api/v1/session', static fn (Request $request, array $params): Response => $auth->apiLogin($request));
+        $router->post('/api/v1/session/2fa', static fn (Request $request, array $params): Response => $auth->apiMfaVerify($request));
         $router->delete('/api/v1/session', static fn (Request $request, array $params): Response => $auth->apiLogout($request));
         $router->get('/api/v1/search', static fn (Request $request, array $params): Response
             => $search->suggest($request, $session->principal($request)));
