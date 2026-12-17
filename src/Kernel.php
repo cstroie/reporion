@@ -74,6 +74,7 @@ use Reporion\Http\Response;
 use Reporion\Http\Router;
 use Reporion\Http\ApiResponse;
 use Reporion\Http\SameOrigin;
+use Reporion\Http\SecurityHeaders;
 use Reporion\Http\Session;
 use Reporion\Http\Throttle;
 use Reporion\Support\ClientAddress;
@@ -1316,6 +1317,11 @@ final class Kernel
         if ($this->trustedProxies !== []) {
             $request = $request->withRemoteAddr(ClientAddress::resolve($request->remoteAddr, $request->forwardedFor, $this->trustedProxies));
         }
+        return SecurityHeaders::apply($this->respond($request), $request);
+    }
+
+    private function respond(Request $request): Response
+    {
         // A state-changing request from another site is refused before anything runs (CSRF)
         if (!SameOrigin::allows($request, $this->baseUrl, $this->sessionCookie)) {
             return str_starts_with($request->path, '/api/')

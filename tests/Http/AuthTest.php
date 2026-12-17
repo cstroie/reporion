@@ -115,5 +115,15 @@ final class AuthTest extends HttpTestCase
         $same = Kernel::boot($this->config)->handle(new Request('POST', '/login', body: 'username=owner&password=correct-horse', host: 'wiki.example.ro', origin: 'https://wiki.example.ro'));
         self::assertSame(302, $same->status);
     }
-}
 
+    /** The Kernel adds the security headers to every response, a refusal included (S5) */
+    public function testEveryResponseCarriesTheSecurityHeaders(): void
+    {
+        $page = Kernel::boot($this->config)->handle(new Request('GET', '/login', secure: true));
+        $missing = Kernel::boot($this->config)->handle(new Request('GET', '/no-such-page'));
+
+        self::assertSame(\Reporion\Http\SecurityHeaders::CSP, $page->headers['Content-Security-Policy']);
+        self::assertArrayHasKey('Strict-Transport-Security', $page->headers);
+        self::assertArrayHasKey('Permissions-Policy', $missing->headers);
+    }
+}

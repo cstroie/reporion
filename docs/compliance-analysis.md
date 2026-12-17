@@ -191,7 +191,7 @@ Remediation:
 | S2 | **No MFA** (D35) | `src/Http/Session.php:18` | **H**: *addressed in this branch* |
 | S3 | Stateless cookies survive logout and password change; "remember me" slides for 30 days | `src/Http/Session.php:207-238` | **H**: *addressed in this branch (session epoch)* |
 | S4 | A draft report can be made `unlisted` (anonymous by link, URL holds the patient name) without the acknowledgement `public` needs | `src/Service/Publishing.php:82-84` | **H**: *addressed in this branch (`Publishing::exposes()`)* |
-| S5 | No HSTS, CSP, Permissions-Policy, HTTPS redirect | `.htaccess`, `docs/deploy-lighttpd.md:43-45` | M |
+| S5 | No HSTS, CSP, Permissions-Policy, HTTPS redirect | `.htaccess`, `docs/deploy-lighttpd.md:43-45` | M: *headers addressed in this branch (`Http\SecurityHeaders`); the HTTPS redirect stays the web server's job* |
 | S6 | `Secure` flag trusts `X-Forwarded-Proto` without checking `trusted_proxies` | `src/Http/Request.php:68-69` | M |
 | S7 | DICOM without TLS; HIS over plain HTTP allowed; rsync daemon plaintext | `plugins/dicom`, `plugins/hipobridge/README.md:51` | M |
 | S8 | No per-account lockout; admin-created passwords need only be non-empty | `src/Controller/AuthController.php:49-56`, `src/Controller/AdminUsersController.php:62-69` | M |

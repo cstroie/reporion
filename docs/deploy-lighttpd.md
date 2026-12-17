@@ -46,6 +46,11 @@ Two invariants (D23). Both are asserted by `bin/reporion doctor`:
         )
     }
 
+    # The app itself adds Content-Security-Policy (HTML pages), Permissions-Policy and,
+    # on a request that came over https, Strict-Transport-Security (`Http\SecurityHeaders`).
+    # Redirecting plain http to https is the web server's job, e.g.:
+    #   $HTTP["scheme"] == "http" { url.redirect = ( "" => "https://${url.authority}${url.path}${qsa}" ) }
+
     # Static assets: a year when the URL is versioned (?v=…, Support\Asset: every
     # stylesheet and script link), a week otherwise (the fonts the CSS points to).
     # Without this, browsers re-check CSS and fonts on page loads, and over the VPN
