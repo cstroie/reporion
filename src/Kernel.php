@@ -73,6 +73,7 @@ use Reporion\Http\Request;
 use Reporion\Http\Response;
 use Reporion\Http\Router;
 use Reporion\Http\ApiResponse;
+use Reporion\Http\SameOrigin;
 use Reporion\Http\Session;
 use Reporion\Http\Throttle;
 use Reporion\Support\ClientAddress;
@@ -181,6 +182,9 @@ final class Kernel
         private readonly array $trustedProxies = [],
         /** `auth.require_2fa` (D69): a response for a caller who must set up two-step sign-in first, else null */
         private readonly ?\Closure $mfaGate = null,
+        /** `site.base_url` and the session cookie's name, for the same-origin check (Http\SameOrigin) */
+        private readonly string $baseUrl = '',
+        private readonly string $sessionCookie = 'reporion',
     ) {
     }
 
@@ -1303,7 +1307,7 @@ final class Kernel
         $router->get('/{path}', static fn (Request $request, array $params): Response
             => $pages->view($request, $params['path'], $session->principal($request)));
 
-        return new self($router, new ErrorMapper($index, $session), Feeds::clean((array) ($config['feeds']['namespaces'] ?? [])), static fn (): bool => $ask->available(), ClientAddress::clean((array) ($config['site']['trusted_proxies'] ?? [])), self::mfaGate($session, $twoFactor, (string) $config['auth']['require_2fa']));
+        return new self($router, new ErrorMapper($index, $session), Feeds::clean((array) ($config['feeds']['namespaces'] ?? [])), static fn (): bool => $ask->available(), ClientAddress::clean((array) ($config['site']['trusted_proxies'] ?? [])), self::mfaGate($session, $twoFactor, (string) $config['auth']['require_2fa']), (string) ($config['site']['base_url'] ?? ''), $session->cookieName());
     }
 
     public function handle(Request $request): Response
@@ -1311,6 +1315,12 @@ final class Kernel
         $request = $request->withFeedNamespaces($this->feedNamespaces)->withAskable($this->askable);
         if ($this->trustedProxies !== []) {
             $request = $request->withRemoteAddr(ClientAddress::resolve($request->remoteAddr, $request->forwardedFor, $this->trustedProxies));
+        }
+        // A state-changing request from another site is refused before anything runs (CSRF)
+        if (!SameOrigin::allows($request, $this->baseUrl, $this->sessionCookie)) {
+            return str_starts_with($request->path, '/api/')
+                ? ApiResponse::error(403, 'cross_site', t('http.cross_site'))
+                : Response::html(htmlspecialchars(t('http.cross_site'), ENT_QUOTES), 403);
         }
         try {
             $gated = $this->mfaGate !== null ? ($this->mfaGate)($request) : null;

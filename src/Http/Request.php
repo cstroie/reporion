@@ -45,6 +45,9 @@ final class Request
         public readonly string $host = '',
         // The Range header as sent (`bytes=a-b`): an audio overview's player seeking (docs/library.md, phase 8)
         public readonly string $range = '',
+        // Origin and Referer as sent: only for the same-origin check of a state-changing request (Http\SameOrigin)
+        public readonly string $origin = '',
+        public readonly string $referer = '',
     ) {
     }
 
@@ -72,6 +75,8 @@ final class Request
             forwardedFor: (string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''),
             host: (string) ($_SERVER['HTTP_HOST'] ?? ''),
             range: substr((string) ($_SERVER['HTTP_RANGE'] ?? ''), 0, 100),
+            origin: substr((string) ($_SERVER['HTTP_ORIGIN'] ?? ''), 0, 500),
+            referer: substr((string) ($_SERVER['HTTP_REFERER'] ?? ''), 0, 2000),
             // The timeline's ticked studies (`paths[]`) for /{path}/compare
             queryLists: array_map(
                 static fn (array $values): array => array_values(array_filter($values, 'is_string')),
@@ -117,6 +122,8 @@ final class Request
             forwardedFor: $this->forwardedFor,
             host: $this->host,
             range: $this->range,
+            origin: $this->origin,
+            referer: $this->referer,
         );
     }
 

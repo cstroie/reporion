@@ -101,5 +101,19 @@ final class AuthTest extends HttpTestCase
         self::assertStringEndsWith('; Secure', $https->headers['Set-Cookie']);
         self::assertStringNotContainsString('Secure', $http->headers['Set-Cookie']);
     }
+
+    public function testACrossSitePostIsRefusedBeforeAnythingRuns(): void
+    {
+        $refused = Kernel::boot($this->config)->handle(new Request('POST', '/login', body: 'username=owner&password=correct-horse', host: 'wiki.example.ro', origin: 'https://evil.example'));
+        self::assertSame(403, $refused->status);
+        self::assertArrayNotHasKey('Set-Cookie', $refused->headers);
+
+        $api = Kernel::boot($this->config)->handle(new Request('POST', '/api/v1/session', body: '{}', host: 'wiki.example.ro', origin: 'https://evil.example'));
+        self::assertSame(403, $api->status);
+        self::assertStringContainsString('cross_site', $api->body);
+
+        $same = Kernel::boot($this->config)->handle(new Request('POST', '/login', body: 'username=owner&password=correct-horse', host: 'wiki.example.ro', origin: 'https://wiki.example.ro'));
+        self::assertSame(302, $same->status);
+    }
 }
 

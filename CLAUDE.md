@@ -4,7 +4,7 @@ A document management system for radiology reports, for a small team, not a sing
 Flat-file wiki (2.0, D54): a page is a markdown file on disk, its history one zip beside it in
 `attic/`, operational state in a permanent SQLite database, search and embeddings in disposable
 SQLite caches; PHP 8.1+, no framework, no build step for the server. Multiple admin-created user accounts (owner/editor/viewer, scoped per
-namespace) plus anonymous read-only visitors. No self-service registration, no 2FA. GPL-3.0-or-later,
+namespace) plus anonymous read-only visitors. No self-service registration; optional two-step sign-in (D69). GPL-3.0-or-later,
 public repository.
 
 Read `docs/architecture-v2.md` (the 2.0 storage), `docs/architecture-storage-index.md` and

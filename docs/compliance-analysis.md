@@ -187,7 +187,7 @@ Remediation:
 
 | # | Gap | Evidence | Risk |
 |---|---|---|---|
-| S1 | **No CSRF protection** (no token, no Origin/Referer check); SameSite=Lax only | `src/` (grep), `docs/architecture-api.md:127` | **H** |
+| S1 | **No CSRF protection** (no token, no Origin/Referer check); SameSite=Lax only | `src/` (grep), `docs/architecture-api.md:127` | **H**: *addressed in this branch (`Http\SameOrigin`)* |
 | S2 | **No MFA** (D35) | `src/Http/Session.php:18` | **H**: *addressed in this branch* |
 | S3 | Stateless cookies survive logout and password change; "remember me" slides for 30 days | `src/Http/Session.php:207-238` | **H**: *addressed in this branch (session epoch)* |
 | S4 | A draft report can be made `unlisted` (anonymous by link, URL holds the patient name) without the acknowledgement `public` needs | `src/Service/Publishing.php:82-84` | **H** |

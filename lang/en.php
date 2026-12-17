@@ -86,6 +86,7 @@ return [
     'auth.tagline'        => 'A flat-file wiki for imaging reports: namespaced pages, signed revisions, full-text search across every modality and every site.',
     'auth.submit'         => 'Sign in',
     'auth.signed_out'     => 'Not signed in.',
+    'http.cross_site'     => 'Refused: this request came from another site. Go back, reload the page and try again.',
     'auth.mfa_title'      => 'Two-step sign-in',
     'auth.mfa_lead'       => 'Enter the 6-digit code from your authenticator app.',
     'auth.mfa_code'       => 'Authentication code',
