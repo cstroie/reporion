@@ -1614,3 +1614,29 @@ lighttpd 1.4.63 + PHP-FPM 8.1 (unprivileged, scratch ports) with the root-mode s
 `ServerConfig::lighttpd()` prints it: every private path 404 (the owner's `data/users/*.json`,
 `conf/local.php`, `index.sqlite` included), all `doctor` checks PASS but the integrity reminder,
 page save works. Not tested: Apache (none on this box): the shipped `.htaccess` is unverified.
+
+## 2026-12-17: two-step sign-in screens (D69 follow-up)
+
+**Set-up (`templates/profile-2fa.php`, `assets/js/totp-qr.js`).** Two numbered steps: scan, then
+confirm. The QR code (drawn in the browser by `assets/qrcode.js`; the secret goes to no other
+server) is larger and sits beside the key, which is in a copyable box with a *Copy key* button
+(shown only with JavaScript) and an *Open in app* link (the `otpauth:` URI, for scanning on the
+same phone). If the QR cannot be drawn (script blocked or failed), `totp-qr.js` now says so
+(`mfa.qr_failed`) instead of leaving the box empty; the key stays the way in without JavaScript.
+
+**Second sign-in step (`templates/login-2fa.php`).** A shield badge, the kicker and the lead sit
+in the card, so the lead is still there when the brand column is hidden below 1280px. The code
+field (`.wk-code-input`, shared with the set-up) is large, monospaced and spaced.
+
+**Profile (`templates/profile.php`).** The two-step panel was a header and a button in an empty
+panel. It now shows On/Off, since when, unused recovery codes and trusted browsers (read from the
+account's `security` field, no new query), with *Manage* or *Start set-up*. It sits beside the
+password panel in `.wk-bricks` (a grid: as many columns as fit, one on a phone).
+
+**Fixed:** `templates/login.php` printed the hidden `next` input inside the form's `action="…"`
+attribute, so a sign-in with `next` other than `/` posted to a broken URL. It is now inside the form.
+
+Strings in `lang/en.php` (`mfa.qr_failed`, `mfa.copy`, `mfa.copied`, `mfa.open_app`,
+`profile.mfa_since`, `profile.mfa_codes_left`; `mfa.step_key` reworded). No migration, no setting.
+Checked: QR generation in headless Chrome and Node, PHP lint, `TwoFactor*` and `Profile*` tests.
+Not looked at in a browser: the new layouts.

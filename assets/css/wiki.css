@@ -894,6 +894,9 @@ ul.wk-install-flash { padding-left: var(--space-7); }
  * fresh from the same tokens. */
 
 .wk-panel { padding: var(--space-4); border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-sm); min-width: 0; overflow: hidden; margin-bottom: var(--space-6); }
+/* Bricks: small panels side by side, as many columns as fit (profile: two-step sign-in beside the password) */
+.wk-bricks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: var(--space-6); align-items: start; margin-bottom: var(--space-6); }
+.wk-bricks > .wk-panel { margin-bottom: 0; }
 .wk-panel-menus { overflow: visible; } /* a row's ⋯ menu drops past the panel's edge on the last rows */
 .wk-rowact { width: 1%; white-space: nowrap; text-align: right; }
 .wk-panel-h { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-5); margin-bottom: var(--space-5); }

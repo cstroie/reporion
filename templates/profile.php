@@ -88,10 +88,21 @@ $b = $e($basePath);
 </form>
 </div>
 
+<div class="wk-bricks">
 <?php if ($mfaAvailable ?? false): ?>
+<?php $mfaOn = $mfaEnabled ?? false; $mfaSec = $account->security ?? []; ?>
 <div class="wk-panel" id="mfa">
-<header class="wk-panel-h"><hgroup><h2 class="wk-eyebrow"><?= $e(t('profile.mfa')) ?></h2><p class="wk-dim"><?= $e(t(($mfaEnabled ?? false) ? 'profile.mfa_on' : 'profile.mfa_off')) ?></p></hgroup>
-<a class="btn btn-secondary btn-sm" href="<?= $b ?>/profile/2fa"><i class="ph ph-shield-check" aria-hidden="true"></i><?= $e(t('profile.mfa_manage')) ?></a></header>
+<header class="wk-panel-h"><hgroup><h2 class="wk-eyebrow"><?= $e(t('profile.mfa')) ?></h2><p class="wk-dim"><?= $e(t($mfaOn ? 'profile.mfa_on' : 'profile.mfa_off')) ?></p></hgroup>
+<?php if ($mfaOn): ?><span class="tag tag-signed"><i class="ph ph-shield-check" aria-hidden="true"></i><span class="tag-word"> <?= $e(t('mfa.on')) ?></span></span>
+<?php else: ?><span class="tag tag-outline"><i class="ph ph-shield-slash" aria-hidden="true"></i><span class="tag-word"> <?= $e(t('mfa.off')) ?></span></span><?php endif; ?></header>
+<?php if ($mfaOn): ?>
+<div class="wk-kv wk-mb-3">
+<span><?= $e(t('profile.mfa_since')) ?></span><b class="wk-mono"><?= $e(is_string($mfaSec['enabled'] ?? null) ? substr($mfaSec['enabled'], 0, 10) : '–') ?></b>
+<span><?= $e(t('mfa.recovery')) ?></span><b><?= $e(t('profile.mfa_codes_left', [\count($mfaSec['recovery'] ?? [])])) ?></b>
+<span><?= $e(t('mfa.devices')) ?></span><b><?= (int) \count($mfaSec['devices'] ?? []) ?></b>
+</div>
+<?php endif; ?>
+<footer class="wk-actions"><a class="btn <?= $mfaOn ? 'btn-secondary' : 'btn-primary' ?>" href="<?= $b ?>/profile/2fa"><i class="ph <?= $mfaOn ? 'ph-gear-six' : 'ph-qr-code' ?>" aria-hidden="true"></i><?= $e(t($mfaOn ? 'profile.mfa_manage' : 'mfa.setup_start')) ?></a></footer>
 </div>
 <?php endif; ?>
 
@@ -109,6 +120,7 @@ $b = $e($basePath);
 <input class="input" type="password" id="repeat" name="repeat" autocomplete="new-password" minlength="<?= $minLength ?>" required<?= ($errorField ?? null) === 'repeat' ? ' aria-invalid="true" aria-describedby="pw-error"' : '' ?>><?php if (($errorField ?? null) === 'repeat' && $error !== null): ?><small id="pw-error" class="wk-field-error"><?= htmlspecialchars($error, ENT_QUOTES) ?></small><?php endif; ?></label></div>
 <footer><p><?= htmlspecialchars(t('profile.sessions_note'), ENT_QUOTES) ?></p><button class="btn btn-primary" type="submit"><i class="ph ph-lock-key"></i><?= htmlspecialchars(t('profile.change'), ENT_QUOTES) ?></button></footer>
 </form>
+</div>
 </div>
 </div>
 

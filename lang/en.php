@@ -308,6 +308,8 @@ return [
     'profile.mfa_on'      => 'On: a code from your authenticator app after the password.',
     'profile.mfa_off'     => 'Off: the password alone signs in.',
     'profile.mfa_manage'  => 'Manage',
+    'profile.mfa_since'   => 'On since',
+    'profile.mfa_codes_left' => '%d unused',
     'mfa.title'           => 'Two-step sign-in',
     'admin.users.mfa_on'  => 'On: this account signs in with a code from an authenticator app.',
     'admin.users.mfa_off' => 'Off. The account sets it up on its own profile.',
