@@ -56,7 +56,7 @@ final class AuditTrailTest extends HttpTestCase
         );
         foreach ($lines as $line) {
             self::assertSame('owner', $line['actor']);
-            self::assertSame('sha256:' . hash('sha256', self::PATH), $line['path_hash']);
+            self::assertSame((new \Reporion\Audit\AuditLog('', (string) $this->config['auth']['session_secret']))->hashPath(self::PATH), $line['path_hash']);
         }
         self::assertSame([1, 2, 2, 3, 3], array_column($lines, 'rev'));
         self::assertStringNotContainsString('audit-subject', $this->auditRaw());

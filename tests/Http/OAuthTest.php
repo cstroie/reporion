@@ -32,7 +32,7 @@ final class OAuthTest extends HttpTestCase
         $this->config['site']['base_url'] = 'https://wiki.example.org';
         $this->createOwner();
         (new FlatFileUserStore($this->dataRoot))->create('mihai', password_hash('pw-mihai-123', PASSWORD_ARGON2ID), false, [new Grant('docs', GrantRole::Viewer), new Grant('notes', GrantRole::Viewer)]);
-        $tree = new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'));
+        $tree = new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']));
         $tree->create('docs:howto', ['title' => 'Howto', 'visibility' => 'private'], "Rsync explained.\n", 'owner');
         $tree->create('notes:todo', ['title' => 'Todo', 'visibility' => 'private'], "Rsync list.\n", 'owner');
     }

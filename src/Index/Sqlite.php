@@ -62,7 +62,7 @@ final class Sqlite implements IndexInterface
      * @param ?string $statePath data/reporion.sqlite; null: beside $databasePath (D54)
      * @param ?string $vectorsPath data/vectors.sqlite; null: beside $databasePath
      */
-    public function __construct(string $databasePath, string $migrationsDir, ?Closure $synonymGroups = null, ?string $statePath = null, ?string $vectorsPath = null, private readonly string $libraryNamespace = 'library')
+    public function __construct(string $databasePath, string $migrationsDir, ?Closure $synonymGroups = null, ?string $statePath = null, ?string $vectorsPath = null, private readonly string $libraryNamespace = 'library', private readonly string $patientSecret = '')
     {
         $this->synonymGroups = $synonymGroups;
         $this->pdo = Databases::beside($databasePath, $migrationsDir, $statePath, $vectorsPath)->connect();
@@ -826,7 +826,7 @@ final class Sqlite implements IndexInterface
             . 'FROM pages p WHERE (p.patient_key = :strong OR p.patient_key_weak = :weak) '
             . 'AND substr(p.study_date, 1, 10) = :date' . $clauseSql . ' ORDER BY p.path'
         );
-        $stmt->execute(['strong' => $strongKey ?? '', 'weak' => $weakKey ?? '', 'date' => $date] + $clauseParams);
+        $stmt->execute(['strong' => $this->keyed($strongKey) ?? '', 'weak' => $this->keyed($weakKey) ?? '', 'date' => $date] + $clauseParams);
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -939,7 +939,7 @@ final class Sqlite implements IndexInterface
             . "WHERE (p.patient_key = :pk OR p.patient_key_weak = :pk) " . $clauseSql . " "
             . "ORDER BY p.study_date DESC"
         );
-        $stmt->execute(['pk' => $patientKey] + $clauseParams);
+        $stmt->execute(['pk' => $this->keyed($patientKey)] + $clauseParams);
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -969,7 +969,7 @@ final class Sqlite implements IndexInterface
             return [];
         }
         [$clauseSql, $clauseParams] = Query::visibilityClause($principal, 'p.visibility', 'p.ns');
-        $ownKeys = array_values(array_filter($ownKeys, static fn (string $k): bool => $k !== ''));
+        $ownKeys = array_values(array_map(fn (string $k): string => (string) $this->keyed($k), array_filter($ownKeys, static fn (string $k): bool => $k !== '')));
         $keySql = '';
         $keyParams = [];
         foreach ($ownKeys as $i => $key) {
@@ -1027,7 +1027,7 @@ final class Sqlite implements IndexInterface
                AND (p.patient_key_weak IS NULL OR p.patient_key_weak != :pkw)" . $clauseSql . '
              ORDER BY rank LIMIT ' . max(1, min(20, $limit))
         );
-        $stmt->execute(['match' => $match, 'pid' => $exceptPid, 'modality' => $modality, 'pk' => $patientKey ?? '', 'pkw' => $patientKeyWeak ?? ''] + $clauseParams);
+        $stmt->execute(['match' => $match, 'pid' => $exceptPid, 'modality' => $modality, 'pk' => $this->keyed($patientKey) ?? '', 'pkw' => $this->keyed($patientKeyWeak) ?? ''] + $clauseParams);
 
         return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
@@ -1078,8 +1078,8 @@ final class Sqlite implements IndexInterface
             'me' => $username,
             'modality' => $modality,
             'pid' => $exceptPid,
-            'pk' => $patientKey ?? '',
-            'pkw' => $patientKeyWeak ?? '',
+            'pk' => $this->keyed($patientKey) ?? '',
+            'pkw' => $this->keyed($patientKeyWeak) ?? '',
         ] + $clauseParams);
 
         return array_map(static fn (array $r): array => [
@@ -1371,16 +1371,9 @@ final class Sqlite implements IndexInterface
         // TODO 13: an explicit patient.key override: set by confirming a possible
         // match on the patient tab: wins over the cnp-derived key (D11 escape hatch,
         // written to disk per invariant 1, no separate conf/patient_merges.json)
-        $patientKey = isset($patient['key']) && $patient['key'] !== ''
-            ? (string) $patient['key']
-            : PatientKey::strong(isset($patient['cnp']) ? (string) $patient['cnp'] : null);
-        $patientKeyWeak = isset($patient['name']) && $patient['name'] !== ''
-            ? PatientKey::weak(
-                (string) $patient['name'],
-                isset($patient['born']) ? (int) $patient['born'] : null,
-                isset($patient['sex']) ? (string) $patient['sex'] : null,
-            )
-            : null;
+        $keys = PatientKey::ofPatient($patient);
+        $patientKey = $this->keyed($keys['strong']);
+        $patientKeyWeak = $this->keyed($keys['weak']);
 
         $this->pdo->prepare(
             'INSERT INTO pages (
@@ -1976,5 +1969,11 @@ final class Sqlite implements IndexInterface
         }
 
         return [(string) $value];
+    }
+
+    /** A patient key as this index stores it (PatientKey::keyed(), idempotent): every key in or out goes through here */
+    private function keyed(?string $hash): ?string
+    {
+        return $hash === null ? null : PatientKey::keyed($hash, $this->patientSecret);
     }
 }

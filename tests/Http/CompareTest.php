@@ -34,7 +34,7 @@ final class CompareTest extends HttpTestCase
     {
         parent::setUp();
         $this->createOwner();
-        $this->storage = new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'));
+        $this->storage = new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']));
         $this->report(self::NEW, '2026-09-22', "# Testescu Ana\n\n## IRM cerebral\n\n### Descriere\n\nLeziune 12 mm.\n\n### Concluzii\n\nStabil.\n", 'private');
         $this->report(self::OLD, '2026-03-04', "# Testescu Ana\n\n## IRM cerebral nativ\n\n### Tehnică\n\nT2, FLAIR.\n\n### Descriere\n\nLeziune 11 mm.\n\n### Concluzie\n\nFără leziuni active.\n", 'private');
         $this->report(self::CT, '2025-09-01', "# Testescu Ana\n\n## CT cerebral\n\n### Descriere\n\nNormal.\n", 'private');

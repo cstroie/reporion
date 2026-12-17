@@ -33,7 +33,7 @@ final class LibraryDigestTest extends HttpTestCase
         $this->server = new FakeServer();
         $this->config['ai'] = ['enabled' => true, 'fallback_profile' => 'wiki', 'servers' => [['endpoint' => $this->server->url, 'tiers' => ['normal' => ['model' => 'normal-model']]]], 'retry_delays' => [0, 0, 0]];
         $this->createOwner();
-        $this->index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $this->index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         $this->storage = new FileTree($this->dataRoot, $this->index);
         foreach (['source-points' => "Points of {title}:\n<a>{source}</a>\n", 'summary' => "Summarize:\n<a>{text}</a>\n"] as $id => $prompt) {
             $this->storage->create('ai:profiles:wiki:' . \Reporion\Service\Ai\Actions::place($id), ['title' => $id, 'format' => 'text', 'visibility' => 'private'], $prompt, 'owner');

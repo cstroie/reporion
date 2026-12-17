@@ -25,7 +25,7 @@ final class TextFlowTest extends HttpTestCase
         $this->createOwner();
         $users = new FlatFileUserStore($this->dataRoot);
         $users->create('ana', 'x', false, [new Grant('notes', GrantRole::Editor), new Grant('docs', GrantRole::Viewer)]);
-        $storage = new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'));
+        $storage = new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']));
         $storage->create('notes:paper', ['visibility' => 'private'], "Text.\n", 'ana');
     }
 

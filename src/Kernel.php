@@ -602,7 +602,7 @@ final class Kernel
 
         // Admin → Tags' dictionary; its synonyms are D28's search expansion
         $tagDictionary = new TagDictionary((string) $config['paths']['data'], $rootDir . '/resources/synonyms.txt');
-        $index = new Sqlite((string) $config['paths']['index'], $rootDir . '/migrations', $tagDictionary->searchGroups(...), (string) $config['paths']['state'], (string) $config['paths']['vectors'], self::libraryNamespace($config));
+        $index = new Sqlite((string) $config['paths']['index'], $rootDir . '/migrations', $tagDictionary->searchGroups(...), (string) $config['paths']['state'], (string) $config['paths']['vectors'], self::libraryNamespace($config), (string) ($config['auth']['session_secret'] ?? ''));
         $storage = new FileTree((string) $config['paths']['data'], $index, (string) $config['paths']['state']);
         // A page on disk the index lacks is put right when a signed-in lookup misses it (FileTree::adopt())
         $index->onMiss($storage->adopt(...));
@@ -627,7 +627,7 @@ final class Kernel
 
             return $directory;
         });
-        $audit = new AuditLog((string) ($config['paths']['audit'] ?? $config['paths']['data'] . '/audit'));
+        $audit = new AuditLog((string) ($config['paths']['audit'] ?? $config['paths']['data'] . '/audit'), (string) ($config['auth']['session_secret'] ?? ''));
         // Failed sign-ins, bearer tokens, OAuth registrations and redeemed codes (D56 hardening): a status note in data/tmp
         $throttle = new Throttle((string) $config['paths']['data'] . '/tmp/throttle.json');
         $render = new Render(new Citations($storage, self::libraryNamespace($config)), self::libraryLanguage($config));

@@ -47,7 +47,7 @@ final class LibraryAskTest extends HttpTestCase
 
     private function storage(): FileTree
     {
-        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'));
+        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']));
     }
 
     /** @param array<string, mixed> $body */
@@ -104,7 +104,7 @@ final class LibraryAskTest extends HttpTestCase
         $storage = $this->storage();
         $storage->create('library:neuro2024', ['title' => 'Neuroradiology', 'visibility' => 'private', 'children' => 'chapters', 'csl' => ['type' => 'book', 'title' => 'Neuroradiology']], "# Neuroradiology\n\n1. [Demyelinating disease](library:neuro2024:01-demyelinating-disease)\n", 'owner');
         $storage->create('library:neuro2024:01-demyelinating-disease', ['title' => 'Demyelinating disease', 'visibility' => 'private', 'book' => 'neuro2024', 'csl' => ['type' => 'chapter', 'title' => 'Demyelinating disease', 'container-title' => 'Neuroradiology']], "# Demyelinating disease\n\n## Multiple sclerosis\n\nDawson fingers on sagittal FLAIR.\n", 'owner');
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         $writer = (new FlatFileUserStore($this->dataRoot))->find('writer');
         $book = (string) $index->findByPath('library:neuro2024', $writer)['pid'];
 

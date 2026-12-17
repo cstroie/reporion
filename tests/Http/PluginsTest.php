@@ -101,7 +101,7 @@ final class PluginsTest extends HttpTestCase
         $page = $this->storage()->read('reports:ct:mioveni:260920-ionescu-maria');
         self::assertSame('demo:Order/77', $page->frontmatter['exams'][0]['order_ref'], 'on its exam (phase 27)');
 
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         $owner = (new FlatFileUserStore($this->dataRoot))->find('owner');
         self::assertSame(['demo:Order/77' => 'reports:ct:mioveni:260920-ionescu-maria'], $index->findByOrderRefs(['demo:Order/77', 'demo:Order/78'], $owner));
         self::assertSame([], $index->findByOrderRefs(['demo:Order/77'], null), 'through the listing predicate: a private page is not found anonymously');
@@ -263,6 +263,6 @@ final class PluginsTest extends HttpTestCase
 
     private function storage(): FileTree
     {
-        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'));
+        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']));
     }
 }

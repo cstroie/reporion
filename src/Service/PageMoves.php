@@ -134,7 +134,7 @@ final class PageMoves
             try {
                 $record = $this->storage->move($child, $to . substr($child, \strlen($from)), $actor);
                 $map[$child] = $record->path;
-                $this->audit->record('page.move', $actor, $request, $record->pid, $record->path, $record->rev, extra: ['from_hash' => AuditLog::pathHash($child), 'with' => match (true) {
+                $this->audit->record('page.move', $actor, $request, $record->pid, $record->path, $record->rev, extra: ['from_hash' => $this->audit->hashPath($child), 'with' => match (true) {
                     \Reporion\Service\Library\Abstracts::isAbstract($record->frontmatter) => 'abstract',
                     \Reporion\Service\Library\Analyses::isAnalysis($record->frontmatter) => 'analysis',
                     default => 'page',
@@ -191,7 +191,7 @@ final class PageMoves
         ['fixed' => $fixed, 'skippedSigned' => $skippedSigned, 'skipped' => $skipped] = $this->relink([$from => $moved->path] + $along, $actor, 'link to moved page');
 
         $this->audit->record('page.move', $actor, $request, $moved->pid, $moved->path, $moved->rev, extra: [
-            'from_hash' => AuditLog::pathHash($from),
+            'from_hash' => $this->audit->hashPath($from),
             'links_fixed' => \count($fixed),
             'links_left_signed' => $skippedSigned,
             'links_skipped' => $skipped,
@@ -239,7 +239,7 @@ final class PageMoves
 
         foreach ($moved as $from => $record) {
             $this->audit->record('page.move', $actor, $request, $record->pid, $record->path, $record->rev, extra: [
-                'from_hash' => AuditLog::pathHash((string) $from),
+                'from_hash' => $this->audit->hashPath((string) $from),
                 'bulk' => \count($moved),
                 'links_skipped' => $skipped,
             ]);

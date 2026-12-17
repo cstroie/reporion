@@ -23,7 +23,7 @@ final class PagesReadApiTest extends HttpTestCase
     {
         parent::setUp();
         $this->createOwner();
-        $s = new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'));
+        $s = new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']));
         $s->create('reports:mri:mioveni:a', ['title' => 'MR private', 'visibility' => 'private', 'modality' => ['MR'], 'site' => 'mioveni', 'patient' => ['name' => 'TEST PATIENT']], 'a', 'owner');
         $s->create('reports:ct:mioveni:b', ['title' => 'CT public', 'visibility' => 'public', 'modality' => ['CT'], 'site' => 'mioveni', 'patient' => ['name' => 'OTHER PATIENT']], 'b', 'owner');
         $s->create('reports:mrix:c', ['title' => 'Lookalike ns', 'visibility' => 'private'], 'c', 'owner');
@@ -98,7 +98,7 @@ final class PagesReadApiTest extends HttpTestCase
     /** A report template's problems for the Create action (Support\TemplateLint): in the API for a signed-in caller, and as one notice in the page view */
     public function testATemplateCarriesItsLintForASignedInCaller(): void
     {
-        $s = new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'));
+        $s = new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']));
         $s->create('templates:ct:cap', ['visibility' => 'public'], "# Cap\n\n## CT Cerebral\n\nSistem ventricular [normal / modificări] — simetric.\n", 'owner');
         $s->create('templates:ct:clean', ['visibility' => 'public'], "# Cap\n\n## CT Cerebral\n\n[Sistem ventricular normal. / Sistem ventricular dilatat.]\n", 'owner');
 

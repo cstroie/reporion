@@ -50,7 +50,7 @@ final class WorkupTest extends HttpTestCase
             "# DINU Ana\n\n## CT cerebral\n\n### Descriere\n\nLeziune ischemică acută capsulară HIDDENCT.\n", 'owner');
         // A local protocol, readable by everyone
         $storage->create('protocols:avc', ['visibility' => 'public'], "# AVC acut\n\nAccident vascular acut: IRM cu difuzie, angio-CT dacă trombectomie. PROTOCOLMARK.\n", 'owner');
-        Kernel::guide($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'))
+        Kernel::guide($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']))
             ->load((string) file_get_contents(\dirname(__DIR__) . '/fixtures/guide/guide-sample.csv'), 'GIRI@test', 'owner');
     }
 
@@ -121,6 +121,6 @@ final class WorkupTest extends HttpTestCase
 
     private function storage(): FileTree
     {
-        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'));
+        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']));
     }
 }

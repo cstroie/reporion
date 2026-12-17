@@ -21,7 +21,7 @@ final class FeedTest extends HttpTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $s = new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'));
+        $s = new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']));
         $s->create('docs:public-guide', ['title' => 'Public guide', 'visibility' => 'public', 'summary' => 'How to report'], 'g', 'owner');
         $s->create('docs:sub:deeper', ['title' => 'Deeper public', 'visibility' => 'public'], 'd', 'owner');
         $s->create('docs:private-note', ['title' => 'Private note', 'visibility' => 'private'], 'p', 'owner');

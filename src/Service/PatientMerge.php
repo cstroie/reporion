@@ -10,6 +10,7 @@ use Reporion\Audit\AuditLog;
 use Reporion\Http\Request;
 use Reporion\Storage\PageRecord;
 use Reporion\Storage\StorageInterface;
+use Reporion\Support\PatientKey;
 
 /**
  * Confirming a "possible match" on the patient tab (TODO 13,
@@ -34,6 +35,24 @@ final class PatientMerge
         private readonly StorageInterface $storage,
         private readonly AuditLog $audit,
     ) {
+    }
+
+    /**
+     * The key a confirmation copies from the source report: its own
+     * `patient.key` override, else its strong key, else its weak one, as
+     * plain hashes from its frontmatter (D11), never the index's keyed
+     * value, so an override does not depend on the instance secret.
+     */
+    public function sourceKey(string $sourcePath): string
+    {
+        $patient = $this->storage->read($sourcePath)->frontmatter['patient'] ?? null;
+        if (!\is_array($patient)) {
+            return '';
+        }
+        // What Index\Sqlite indexes the source under, before keying
+        $keys = PatientKey::ofPatient($patient);
+
+        return $keys['strong'] ?? $keys['weak'] ?? '';
     }
 
     public function confirm(string $key, string $targetPath, string $actor, ?string $sourcePid = null, ?Request $request = null): PageRecord

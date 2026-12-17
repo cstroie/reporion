@@ -16,9 +16,9 @@ case "$(cd "$(dirname "$DIR")" 2>/dev/null && pwd)/$(basename "$DIR")" in
   "$ROOT"/data*) echo "refusing: $DIR is the live data directory" >&2; exit 1 ;;
 esac
 rm -rf "$DIR"; mkdir -p "$DIR/data"
-php "$ROOT/tools/browser/seed.php" "$DIR/data" >/dev/null
-# A fresh session key per instance, used by the router and the cookie alike
+# A fresh session key per instance, used by the router and the cookie alike (and the index's patient keys)
 SECRET="$(php -r 'echo bin2hex(random_bytes(32));')"
+php "$ROOT/tools/browser/seed.php" "$DIR/data" "$SECRET" >/dev/null
 cat > "$DIR/router.php" <<PHP
 <?php
 declare(strict_types=1);

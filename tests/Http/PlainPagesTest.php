@@ -56,7 +56,7 @@ final class PlainPagesTest extends HttpTestCase
 
     public function testAPageTitledByItsOwnHeadingPrintsTheTitleOnce(): void
     {
-        (new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations')))
+        (new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret'])))
             ->create('docs:rezumat', ['visibility' => 'private'], "# Rezumat pentru șef\n\nText.\n\n# Altă parte\n", 'owner');
 
         $print = $this->staff('/export/docs:rezumat.html')->body;
@@ -68,7 +68,7 @@ final class PlainPagesTest extends HttpTestCase
     /** @param array<string, mixed> $extra */
     private function page(string $path, array $extra): void
     {
-        (new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations')))
+        (new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret'])))
             ->create($path, ['title' => 'Titlu', 'visibility' => 'private'] + $extra, "## Secțiune\n\nText.\n", 'owner');
     }
 

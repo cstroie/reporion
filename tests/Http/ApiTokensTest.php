@@ -29,7 +29,7 @@ final class ApiTokensTest extends HttpTestCase
         $this->createOwner();
         (new FlatFileUserStore($this->dataRoot))->create('mihai', password_hash('pw-mihai-123', PASSWORD_ARGON2ID), false, [new Grant('reports:mri', GrantRole::Editor)]);
         $this->makeRadiologist('mihai');
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         (new FileTree($this->dataRoot, $index))->create('reports:mri:mioveni:a', ['title' => 'A', 'visibility' => 'private'], "Text.\n", 'owner');
         (new FileTree($this->dataRoot, $index))->create('reports:ct:mioveni:b', ['title' => 'B', 'visibility' => 'private'], "Text.\n", 'owner');
     }
@@ -178,6 +178,6 @@ final class ApiTokensTest extends HttpTestCase
 
     private function storage(): FileTree
     {
-        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'));
+        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']));
     }
 }

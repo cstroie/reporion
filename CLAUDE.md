@@ -266,7 +266,7 @@ Each row is a summary; the long ones keep their every amendment verbatim in `doc
 | D34 | PDF via **dompdf**: see the print-CSS constraint below. No headless browser |
 | D7 | `required` blocks **signing**, never **saving**. A half-dictated draft always saves |
 | D10 | Media content-addressed in `data/media/`, with a per-page manifest for human names (D54: `media` rows of `reporion.sqlite`) |
-| D11 | `patient_key = sha256(cnp)` when present, else `sha256(name|born|sex)`. Store both; timeline prefers the strong key |
+| D11 | `patient_key = sha256(cnp)` when present, else `sha256(name|born|sex)`. Store both; timeline prefers the strong key. The index keeps them HMAC-wrapped under the session secret (`PatientKey::keyed()`, `k1:`, 2026-12-17); audit `path_hash` is `hmac:` likewise |
 | D12 | One instance, all sites, over VPN. The editor must survive a dropped connection |
 | D13 | ~~One owner account, argon2id, signed session cookie. No 2FA, no user table~~: **superseded by D35** |
 | D14 | ~~No review step; the owner signs their own reports~~: **superseded by D37** |

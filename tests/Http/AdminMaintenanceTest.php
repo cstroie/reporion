@@ -228,7 +228,7 @@ final class AdminMaintenanceTest extends HttpTestCase
     {
         $this->createPage(self::PATH, 'private', 'RM lombar', 'text');
         $this->backdatedDelete();
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         $runner = MaintenanceRunner::standard(new FileTree($this->dataRoot, $index), $index, new AuditLog($this->dataRoot . '/audit'), $this->dataRoot, 30);
         $owner = (new FlatFileUserStore($this->dataRoot))->find('owner');
 
@@ -278,7 +278,7 @@ final class AdminMaintenanceTest extends HttpTestCase
 
     private function storage(): FileTree
     {
-        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'));
+        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']));
     }
 
     private function request(string $method, string $path, ?string $user, string $body = ''): Response

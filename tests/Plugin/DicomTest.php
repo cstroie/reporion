@@ -1265,7 +1265,7 @@ final class DicomTest extends HttpTestCase
     /** The runner bin/reporion builds: core tasks plus the ones the plugin's hook offers */
     private function bulk(): MaintenanceRunner
     {
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         $storage = new FileTree($this->dataRoot, $index);
         $audit = new AuditLog($this->dataRoot . '/audit');
         $root = \dirname(__DIR__, 2);
@@ -1279,6 +1279,6 @@ final class DicomTest extends HttpTestCase
 
     private function storage(): FileTree
     {
-        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'));
+        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']));
     }
 }

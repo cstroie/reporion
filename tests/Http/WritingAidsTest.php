@@ -67,7 +67,7 @@ final class WritingAidsTest extends HttpTestCase
         $checks = fn (): array => array_column(json_decode($this->call('POST', '/api/v1/checks', 'mihai', ['path' => $path, 'text' => "# TEST Pacient\n\n## Radiografie toracică\n\n### Concluzii\n\nNormal.\n"])->body, true)['data'], null, 'code');
         self::assertArrayNotHasKey('guide', $checks(), 'no guide loaded: no warning');
 
-        \Reporion\Kernel::guide($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'))
+        \Reporion\Kernel::guide($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']))
             ->load((string) file_get_contents(\dirname(__DIR__) . '/fixtures/guide/guide-sample.csv'), 'test', 'owner');
         $guide = $checks()['guide'] ?? null;
         self::assertNotNull($guide);
@@ -145,6 +145,6 @@ final class WritingAidsTest extends HttpTestCase
 
     private function storage(): FileTree
     {
-        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'));
+        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']));
     }
 }

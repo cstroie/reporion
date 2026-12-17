@@ -41,7 +41,7 @@ final class SimilarPanelTest extends HttpTestCase
             'embed_model' => self::MODEL,
             'embed_min_score' => 0.5,
         ];
-        $this->index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $this->index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         $this->storage = new FileTree($this->dataRoot, $this->index);
         $report = fn (string $slug, string $cnp, string $conclusion) => $this->storage->create(
             'reports:mri:mioveni:' . $slug,

@@ -42,12 +42,12 @@ abstract class IndexTestCase extends TestCase
     /**
      * @return array{0: Sqlite, 1: string} the index and the file path backing it
      */
-    protected function newIndex(): array
+    protected function newIndex(string $patientSecret = ''): array
     {
         $path = sys_get_temp_dir() . '/reporion-index-test-' . bin2hex(random_bytes(6)) . '.sqlite';
         $this->databasePaths[] = $path;
 
-        return [new Sqlite($path, $this->migrationsDir), $path];
+        return [new Sqlite($path, $this->migrationsDir, patientSecret: $patientSecret), $path];
     }
 
     /**

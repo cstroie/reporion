@@ -185,7 +185,7 @@ final class PageViewTest extends HttpTestCase
      */
     public function testPriorsAreLinksToTheirPages(): void
     {
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         (new FileTree($this->dataRoot, $index))->create('reports:ct:scuc:261011-x', [
             'title' => 'With priors',
             'visibility' => 'private',
@@ -203,7 +203,7 @@ final class PageViewTest extends HttpTestCase
 
     public function testNonStringFrontmatterValuesRenderInsteadOf500(): void
     {
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         (new FileTree($this->dataRoot, $index))->create('reports:mri:mioveni:typed', [
             'title' => 'Typed',
             'visibility' => 'private',
@@ -254,7 +254,7 @@ final class PageViewTest extends HttpTestCase
 
     public function testTheSignedInViewDropsTheNameHeadingTheHeaderAlreadyShows(): void
     {
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         (new FileTree($this->dataRoot, $index))->create('reports:mri:mioveni:260927-test-unu', [
             'title' => 'TEST Patient Unu', 'visibility' => 'private', 'patient' => ['name' => 'TEST Patient Unu'],
         ], "# TEST Patient Unu\n\n## IRM Cerebral\n\nText.\n\n### Concluzii\n\nC.\n", 'owner');

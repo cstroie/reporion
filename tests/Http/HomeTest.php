@@ -123,7 +123,7 @@ final class HomeTest extends HttpTestCase
         $this->createOwner();
         (new FlatFileUserStore($this->dataRoot))->create('mihai', 'x', false, [new Grant('reports:mri', GrantRole::Editor)]);
         $this->makeRadiologist('mihai');
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         $storage = new FileTree($this->dataRoot, $index);
         $storage->create('reports:mri:mioveni:260101-test-a', ['title' => 'Mihai report', 'visibility' => 'private'], 'body', 'mihai');
         sleep(1);
@@ -177,7 +177,7 @@ final class HomeTest extends HttpTestCase
         (new FlatFileUserStore($this->dataRoot))->create('mihai', 'x', false, [new Grant('reports:mri', GrantRole::Editor)]);
         $this->makeRadiologist('mihai');
         $this->createPage('reports:mri:mioveni:260101-test-a', 'private', 'Owner draft', 'body');
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         (new FileTree($this->dataRoot, $index))->create('reports:mri:mioveni:260102-test-b', ['title' => 'Mihai draft', 'visibility' => 'private'], 'body', 'mihai');
 
         $start = Kernel::boot($this->config)->handle(new Request('GET', '/', cookies: ['reporion' => $this->cookieFor('mihai')]))->body;

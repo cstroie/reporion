@@ -71,9 +71,9 @@ final class Application
         }
         $app->register('ai:check', AiCheckCommand::class, static fn (): CommandInterface => new AiCheckCommand($config));
 
-        $audit = static fn (): AuditLog => new AuditLog((string) ($config['paths']['audit'] ?? $config['paths']['data'] . '/audit'));
+        $audit = static fn (): AuditLog => new AuditLog((string) ($config['paths']['audit'] ?? $config['paths']['data'] . '/audit'), (string) ($config['auth']['session_secret'] ?? ''));
         $indexAndStorage = static function () use ($config, $rootDir): array {
-            $index = new Sqlite((string) $config['paths']['index'], $rootDir . '/migrations', null, (string) $config['paths']['state'], (string) $config['paths']['vectors'], Kernel::libraryNamespace($config));
+            $index = new Sqlite((string) $config['paths']['index'], $rootDir . '/migrations', null, (string) $config['paths']['state'], (string) $config['paths']['vectors'], Kernel::libraryNamespace($config), (string) ($config['auth']['session_secret'] ?? ''));
             $storage = new FileTree((string) $config['paths']['data'], $index, (string) $config['paths']['state']);
             // A page on disk the index lacks is put right when a signed-in lookup misses it (FileTree::adopt())
             $index->onMiss($storage->adopt(...));

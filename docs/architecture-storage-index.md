@@ -221,8 +221,8 @@ CREATE TABLE pages (
   device TEXT, site TEXT,
   accession        TEXT, study_date TEXT, protocol TEXT,
   summary          TEXT,
-  patient_key      TEXT,                 -- sha256(cnp) when known (D11)
-  patient_key_weak TEXT,                 -- sha256(name|born|sex), never the name
+  patient_key      TEXT,                 -- sha256(cnp) when known (D11), kept keyed: k1:HMAC(secret, hash) (2026-12-17)
+  patient_key_weak TEXT,                 -- sha256(name|born|sex), never the name; keyed the same way
   updated          TEXT NOT NULL,
   updated_by       TEXT NOT NULL,
   edited           TEXT, edited_by TEXT, -- newest hand edit (003_hand_edits.sql)

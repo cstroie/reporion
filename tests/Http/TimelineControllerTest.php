@@ -28,7 +28,7 @@ final class TimelineControllerTest extends HttpTestCase
 
     public function testTimelineShowsAllPagesForSamePatient(): void
     {
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         (new FileTree($this->dataRoot, $index))->create(
             'reports:mri:mioveni:260101-test-a',
             ['title' => 'RM a', 'visibility' => 'private', 'patient' => ['name' => 'Ionescu Maria', 'born' => 1974, 'sex' => 'F', 'cnp' => '2740101123456']],
@@ -59,7 +59,7 @@ final class TimelineControllerTest extends HttpTestCase
 
     public function testAViewerTicksTwoToCompareAndOnlyAWriterGetsJoin(): void
     {
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         $patient = ['name' => 'Ionescu Maria', 'born' => 1974, 'sex' => 'F', 'cnp' => '2740101123456'];
         (new FileTree($this->dataRoot, $index))->create('reports:mri:mioveni:260101-test-a', ['title' => 'RM a', 'visibility' => 'private', 'patient' => $patient], 'body a', 'owner');
         (new FileTree($this->dataRoot, $index))->create('reports:mri:mioveni:260102-test-b', ['title' => 'RM b', 'visibility' => 'private', 'patient' => $patient], 'body b', 'owner');
@@ -88,7 +88,7 @@ final class TimelineControllerTest extends HttpTestCase
      */
     public function testTimelineShowsTheCurrentStudyWhenThereIsNoCnp(): void
     {
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         (new FileTree($this->dataRoot, $index))->create(
             'reports:mri:mioveni:260101-test-a',
             ['title' => 'RM a', 'visibility' => 'private', 'modality' => ['MR'], 'patient' => ['name' => 'Ionescu Maria', 'born' => 1974, 'sex' => 'F']],
@@ -110,7 +110,7 @@ final class TimelineControllerTest extends HttpTestCase
 
     public function testAMultiExamReportShowsItsExamsAndEveryNumber(): void
     {
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         $patient = ['name' => 'Ionescu Maria', 'born' => 1974, 'sex' => 'F', 'cnp' => '2740101123456'];
         (new FileTree($this->dataRoot, $index))->create('reports:mri:mioveni:260101-test-a', [
             'title' => 'Ionescu Maria', 'exam_title' => 'IRM genunchi drept + IRM genunchi stâng', 'visibility' => 'private', 'patient' => $patient,
@@ -125,7 +125,7 @@ final class TimelineControllerTest extends HttpTestCase
 
     public function testAnOrdinaryPageHasNoPatientHistoryAndNoPatientTab(): void
     {
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         (new FileTree($this->dataRoot, $index))->create('docs:notes', ['title' => 'Notes', 'visibility' => 'private'], 'body', 'owner');
         $cookies = ['reporion' => $this->issueCookie('owner')];
 
@@ -140,7 +140,7 @@ final class TimelineControllerTest extends HttpTestCase
 
     public function testAReportKeepsItsReportAndPatientTabs(): void
     {
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         (new FileTree($this->dataRoot, $index))->create('reports:mri:mioveni:260101-test-a', ['title' => 'Test A', 'visibility' => 'private'], 'body', 'owner');
 
         $page = Kernel::boot($this->config)->handle(new Request('GET', '/reports:mri:mioveni:260101-test-a', cookies: ['reporion' => $this->issueCookie('owner')]))->body;
@@ -163,7 +163,7 @@ final class TimelineControllerTest extends HttpTestCase
 
     public function testNoPatientKeyShowsUnavailableMessage(): void
     {
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         (new FileTree($this->dataRoot, $index))->create(
             'reports:mri:mioveni:260101-test-a',
             ['title' => 'RM a', 'visibility' => 'private'],
@@ -183,7 +183,7 @@ final class TimelineControllerTest extends HttpTestCase
 
     public function testAnonymousCanSeeTimelineOfPublicPage(): void
     {
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         (new FileTree($this->dataRoot, $index))->create(
             'reports:mri:mioveni:260101-test-a',
             ['title' => 'RM a', 'visibility' => 'public', 'patient' => ['name' => 'Ionescu Maria', 'born' => 1974, 'sex' => 'F', 'cnp' => '2740101123456']],
@@ -201,7 +201,7 @@ final class TimelineControllerTest extends HttpTestCase
 
     public function testAnonymousCannotSeeTimelineOfPrivatePage(): void
     {
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         (new FileTree($this->dataRoot, $index))->create(
             'reports:mri:mioveni:260101-test-a',
             ['title' => 'RM a', 'visibility' => 'private', 'patient' => ['name' => 'Ionescu Maria', 'born' => 1974, 'sex' => 'F', 'cnp' => '2740101123456']],

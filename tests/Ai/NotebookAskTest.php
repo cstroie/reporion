@@ -57,7 +57,7 @@ final class NotebookAskTest extends HttpTestCase
 
     private function storage(): FileTree
     {
-        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'));
+        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']));
     }
 
     private function cookie(string $user): string
@@ -122,7 +122,7 @@ final class NotebookAskTest extends HttpTestCase
 
             return \Reporion\Service\Ai\Embedder::unit($vector);
         };
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         $source = $this->storage()->read('library:long2021');
         $rows = [];
         foreach (\Reporion\Support\SourcePassages::ofSource($source->body) as $p) {
@@ -288,10 +288,10 @@ final class NotebookAskTest extends HttpTestCase
     {
         $storage = $this->storage();
         $ask = new NotebookAsk(
-            new \Reporion\Service\Ai\Actions(\Reporion\Service\Ai\AiConfig::fromConfig($this->config), $storage, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations')),
-            \Reporion\Kernel::assistant($this->config, \Reporion\Service\Ai\AiConfig::fromConfig($this->config), $storage, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'), new \Reporion\Audit\AuditLog($this->dataRoot . '/audit')),
+            new \Reporion\Service\Ai\Actions(\Reporion\Service\Ai\AiConfig::fromConfig($this->config), $storage, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret'])),
+            \Reporion\Kernel::assistant($this->config, \Reporion\Service\Ai\AiConfig::fromConfig($this->config), $storage, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']), new \Reporion\Audit\AuditLog($this->dataRoot . '/audit')),
             $storage,
-            new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'),
+            new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']),
             'library',
             32000,
         );

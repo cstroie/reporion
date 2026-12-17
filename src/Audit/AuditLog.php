@@ -18,7 +18,10 @@ use Throwable;
  * cache would not be one (invariant 1). Same append discipline as
  * Storage\Journal: flock, write, fflush, fsync file and directory.
  *
- * A page path never appears in a line: only `path_hash` (invariant 8, D1).
+ * A page path never appears in a line: only `path_hash` (invariant 8, D1):
+ * `hmac:<hex>` under a key derived from the session secret (2026-12-17),
+ * so a report path (day and name) cannot be found by hashing guesses; lines
+ * written before, or by an instance with no secret, carry `sha256:<hex>`.
  *
  * Recording is best-effort by design: it runs after the write it describes
  * has already succeeded, and turning that success into an error response
@@ -28,7 +31,7 @@ use Throwable;
  */
 final class AuditLog
 {
-    public function __construct(private readonly string $dir)
+    public function __construct(private readonly string $dir, private readonly string $secret = '')
     {
     }
 
@@ -51,7 +54,7 @@ final class AuditLog
             'actor' => $actor,
             'action' => $action,
             'pid' => $pid,
-            'path_hash' => $path !== null ? self::pathHash($path) : null,
+            'path_hash' => $path !== null ? $this->hashPath($path) : null,
             'rev' => $rev,
             'ip' => $request?->remoteAddr ?: null,
             'ua' => $request !== null && $request->userAgent !== '' ? mb_substr($request->userAgent, 0, 160) : null,
@@ -65,7 +68,15 @@ final class AuditLog
         }
     }
 
-    /** `sha256:<hex>` of a colon path: how a page is named in an audit line */
+    /** How this log names a page: `hmac:<hex>` with the instance secret, else pathHash() */
+    public function hashPath(string $path): string
+    {
+        return $this->secret === ''
+            ? self::pathHash($path)
+            : 'hmac:' . hash_hmac('sha256', $path, hash_hkdf('sha256', $this->secret, 32, 'reporion:audit-path'));
+    }
+
+    /** `sha256:<hex>` of a colon path: how a maintenance report names a page it cannot give a pid for */
     public static function pathHash(string $path): string
     {
         return 'sha256:' . hash('sha256', $path);

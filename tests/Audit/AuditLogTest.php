@@ -49,6 +49,19 @@ final class AuditLogTest extends TestCase
         self::assertStringNotContainsString('some-name', $raw);
     }
 
+    /** With the instance secret a path is named by an HMAC, not a hash anyone can recompute from a guess */
+    public function testWithASecretThePathHashIsKeyed(): void
+    {
+        $log = new AuditLog($this->dir, 'instance-secret');
+
+        $log->record('page.save', 'mihai', null, '01PID', 'reports:mri:site:260101-some-name', 3);
+
+        $line = json_decode(trim((string) file_get_contents($this->dir . '/' . date('Y-m') . '.ndjson')), true);
+        self::assertSame($log->hashPath('reports:mri:site:260101-some-name'), $line['path_hash']);
+        self::assertStringStartsWith('hmac:', $line['path_hash']);
+        self::assertNotSame(AuditLog::pathHash('reports:mri:site:260101-some-name'), $line['path_hash']);
+    }
+
     public function testLinesAreAppendedNeverRewritten(): void
     {
         $log = new AuditLog($this->dir);

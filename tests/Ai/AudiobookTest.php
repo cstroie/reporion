@@ -43,7 +43,7 @@ final class AudiobookTest extends HttpTestCase
 
     private function storage(): FileTree
     {
-        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'));
+        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']));
     }
 
     private function cookie(string $user): string
@@ -55,7 +55,7 @@ final class AudiobookTest extends HttpTestCase
     private function exec(string ...$args): array
     {
         $storage = $this->storage();
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         $command = new LibraryAudiobookCommand(
             new Audiobook($storage, $index, new Analyses($storage, $index), 'library', $this->dataRoot . '/tmp', '/nonexistent/ffmpeg'),
             Speaker::fromConfig($this->config),

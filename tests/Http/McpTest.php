@@ -31,7 +31,7 @@ final class McpTest extends HttpTestCase
             new Grant('reports:mri', GrantRole::Editor), new Grant('docs', GrantRole::Viewer), new Grant('notes', GrantRole::Editor),
         ]);
         $this->makeRadiologist('mihai');
-        $tree = new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'));
+        $tree = new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']));
         $tree->create('reports:mri:mioveni:a', ['title' => 'Report', 'visibility' => 'private'], "Gonartroza dreapta.\n", 'owner');
         $tree->create('docs:howto', ['title' => 'Howto', 'visibility' => 'private'], "Gonartroza explained.\n", 'owner');
         $tree->create('docs:guide:backup', ['title' => 'Backup', 'visibility' => 'private'], "Rsync.\n", 'owner');
@@ -111,7 +111,7 @@ final class McpTest extends HttpTestCase
     public function testWithReportsOnAReportIsServedDeidentifiedByPidOnly(): void
     {
         $this->config['mcp']['reports'] = true;
-        $tree = new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'));
+        $tree = new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']));
         $tree->create('reports:mri:mioveni:261008-testescu-ana', [
             'visibility' => 'private', 'patient' => ['name' => 'Testescu Ana', 'cnp' => '2900101123456'],
             'exam_title' => 'IRM genunchi drept', 'modality' => ['mri'],
@@ -148,7 +148,7 @@ final class McpTest extends HttpTestCase
 
     private function storagePid(string $path): string
     {
-        return (new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations')))->read($path)->pid;
+        return (new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret'])))->read($path)->pid;
     }
 
     public function testAWriteTokenCreatesAndUpdatesOrdinaryPagesOnly(): void
@@ -304,7 +304,7 @@ final class McpTest extends HttpTestCase
 
     private function storage(): FileTree
     {
-        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'));
+        return new FileTree($this->dataRoot, new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']));
     }
 
     public function testAMalformedNamespaceIsRefused(): void

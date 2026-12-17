@@ -25,7 +25,7 @@ final class NamespaceDefaultVisibilityTest extends HttpTestCase
 {
     private function defaults(): NamespaceDefaults
     {
-        return new NamespaceDefaults(new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'));
+        return new NamespaceDefaults(new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']));
     }
 
     protected function setUp(): void
@@ -84,7 +84,7 @@ final class NamespaceDefaultVisibilityTest extends HttpTestCase
 
         $refused = $this->ownerSubmit('/docs:note/edit', ['body' => 'text', 'base_rev' => 0, 'visibility' => 'public']);
         self::assertSame(422, $refused->status, 'no acknowledgement, nothing created');
-        self::assertNull((new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations'))->findByPath('docs:note', null));
+        self::assertNull((new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']))->findByPath('docs:note', null));
 
         $done = $this->ownerSubmit('/docs:note/edit', ['body' => 'text', 'base_rev' => 0, 'visibility' => 'public', 'acknowledge' => '1']);
         self::assertSame(302, $done->status);

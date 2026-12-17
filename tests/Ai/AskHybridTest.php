@@ -48,7 +48,7 @@ final class AskHybridTest extends HttpTestCase
         $this->createOwner();
         (new FlatFileUserStore($this->dataRoot))->create('mihai', 'x', false, [new Grant('reports:mri', GrantRole::Editor)]);
         $this->makeRadiologist('mihai');
-        $this->index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $this->index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         $storage = new FileTree($this->dataRoot, $this->index);
         $storage->create('ai:profiles:reports:questions:archive', ['visibility' => 'private'], "<question>{question}</question>\n{sources}\nRăspunde citând sursele.\n", 'owner');
         $storage->create('ai:profiles:reports:questions:archive-expand', ['visibility' => 'private'], "{history}\n<question>{question}</question>\nScrie întrebarea completă, apoi cuvintele.\n", 'owner');

@@ -179,7 +179,9 @@ phone and no recovery code gets back in from the server:
 sudo -u www-data bin/reporion user:2fa-reset --username=<name>
 ```
 
-Keep `auth.session_secret` stable: the authenticator secrets are encrypted with a key derived from it.
+Keep `auth.session_secret` stable: the authenticator secrets are encrypted with a key derived from it,
+and the index keeps patient keys under another (D11). After changing it, run `bin/reporion index:rebuild`,
+or the timeline and same-patient checks find nothing until you do.
 
 ## 5. Checks
 

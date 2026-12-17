@@ -68,7 +68,7 @@ abstract class HttpTestCase extends TestCase
 
     protected function createPage(string $path, string $visibility, string $title, string $body): void
     {
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         (new FileTree($this->dataRoot, $index))->create($path, ['title' => $title, 'visibility' => $visibility], $body, 'owner');
     }
 

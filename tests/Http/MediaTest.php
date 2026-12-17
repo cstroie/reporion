@@ -142,7 +142,7 @@ final class MediaTest extends HttpTestCase
         $this->upload('owner', $png, 'a.png');
 
         unlink((string) $this->config['paths']['index']);
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         $storage = new FileTree($this->dataRoot, $index);
         $index->rebuild((static function () use ($storage) {
             foreach ($storage->allPaths() as $path) {

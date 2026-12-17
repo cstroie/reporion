@@ -65,7 +65,7 @@ final class NamespaceIndexTest extends HttpTestCase
 
         self::assertSame(['Banana', 'Șold', 'Apple'], $titles($this->ownerRequest('/docs:tpl:')->body), 'by path without the key');
 
-        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations');
+        $index = new Sqlite((string) $this->config['paths']['index'], \dirname(__DIR__, 2) . '/migrations', patientSecret: (string) $this->config['auth']['session_secret']);
         (new FileTree($this->dataRoot, $index))->create('docs:tpl', ['title' => 'Tpl', 'visibility' => 'private', 'sort' => 'title'], 'Templates.', 'owner');
 
         self::assertSame(['Apple', 'Banana', 'Șold'], $titles($this->ownerRequest('/docs:tpl:')->body), 'by title with sort: title');

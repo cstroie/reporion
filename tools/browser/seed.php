@@ -19,7 +19,8 @@ if ($dir === '' || ($live !== false && str_starts_with((string) realpath(dirname
     fwrite(STDERR, "usage: php tools/browser/seed.php <fixture dir outside the checkout>\n");
     exit(1);
 }
-$index = new Sqlite($dir . '/index.sqlite', dirname(__DIR__, 2) . '/migrations');
+// The instance's session secret (start.sh): the index keys patients with it, as the app will read them
+$index = new Sqlite($dir . '/index.sqlite', dirname(__DIR__, 2) . '/migrations', patientSecret: (string) ($argv[2] ?? ''));
 $storage = new FileTree($dir, $index);
 $users = new FlatFileUserStore($dir);
 // A radiologist owner: only a radiologist reads and writes reports (D47)

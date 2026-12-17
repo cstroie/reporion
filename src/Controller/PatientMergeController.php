@@ -46,7 +46,8 @@ final class PatientMergeController
             throw new PageNotFoundException();
         }
 
-        $key = (string) ($source['patient_key'] ?? '') ?: (string) ($source['patient_key_weak'] ?? '');
+        // The source's plain key from its frontmatter, not the index's keyed one (D11, PatientKey::keyed())
+        $key = $this->merge->sourceKey((string) $source['path']);
         if ($key === '') {
             return Response::redirect($back . '?merge=nokey');
         }

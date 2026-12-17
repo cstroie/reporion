@@ -78,7 +78,7 @@ final class PromptRelocateTask implements MaintenanceTask
                     $report->count('failed');
                     continue;
                 }
-                $this->audit->record('page.move', $actor, null, $moved->pid, $moved->path, $moved->rev, extra: ['from_hash' => AuditLog::pathHash($from), 'reason' => 'prompt-relocate']);
+                $this->audit->record('page.move', $actor, null, $moved->pid, $moved->path, $moved->rev, extra: ['from_hash' => $this->audit->hashPath($from), 'reason' => 'prompt-relocate']);
                 $report->item($moved->pid, null, 'moved', $from . ' → ' . $to, []);
                 $report->count('moved');
             }
