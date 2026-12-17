@@ -164,6 +164,7 @@ final class PagesApiController
             return ApiResponse::error(404, 'not_found', 'Not found.');
         }
         $record = $this->storage->read($path);
+        $this->audit->recordRead($principal?->username, $request, $record, 'api');
         $frontmatter = $record->frontmatter;
         if ($principal === null) {
             unset($frontmatter['patient']);

@@ -77,6 +77,24 @@ final class AuditTrailTest extends HttpTestCase
     }
 
     /** @param array<string, mixed> $body */
+    /** 2026-12-17: opening a patient page that is not public is recorded (page.read); other pages are not */
+    public function testReadingAPrivatePatientPageIsAuditedOtherPagesAreNot(): void
+    {
+        $this->createOwner();
+        $this->createPage(self::PATH, 'private', 'RM', 'text');
+        $this->createPage('reports:mri:mioveni:260924-public-subject', 'public', 'RM', 'text');
+        $this->createPage('docs:notes', 'private', 'Notes', 'text');
+
+        foreach (['/' . self::PATH, '/' . self::PATH . '/timeline', '/api/v1/pages/' . self::PATH, '/reports:mri:mioveni:260924-public-subject', '/docs:notes', '/api/v1/pages/docs:notes'] as $url) {
+            self::assertSame(200, $this->api('GET', $url, [])->status, $url);
+        }
+
+        $reads = array_values(array_filter($this->auditLines(), static fn (array $l): bool => $l['action'] === 'page.read'));
+        self::assertSame(['view', 'timeline', 'api'], array_column($reads, 'via'));
+        self::assertSame(['owner'], array_values(array_unique(array_column($reads, 'actor'))));
+        self::assertStringNotContainsString('audit-subject', $this->auditRaw(), 'the path never, only its hash');
+    }
+
     private function api(string $method, string $path, array $body): Response
     {
         $cookie = (new Session('test-secret', 'reporion', 3600, new FlatFileUserStore($this->dataRoot)))->issue('owner');

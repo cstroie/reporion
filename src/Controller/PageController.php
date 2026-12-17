@@ -74,6 +74,7 @@ final class PageController
         // from the index's cached copy, even though the index already
         // proved this exact path is readable right now.
         $record = $this->storage->read($path);
+        $this->audit->recordRead($principal?->username, $request, $record, 'view');
 
         return Response::html($this->templates->render($record, $principal, $request));
     }
@@ -102,6 +103,7 @@ final class PageController
 
         $current = $this->storage->read($path);
         $record = $this->revisions->record($current, $rev);
+        $this->audit->recordRead($principal?->username, $request, $current, 'revision', $rev);
 
         return Response::html($this->templates->render(
             $record,

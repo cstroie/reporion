@@ -8,6 +8,8 @@ namespace Reporion\Audit;
 
 use DateTimeImmutable;
 use Reporion\Http\Request;
+use Reporion\Storage\PageRecord;
+use Reporion\Support\ReportPath;
 use Reporion\Support\Fsync;
 use RuntimeException;
 use Throwable;
@@ -66,6 +68,21 @@ final class AuditLog
         } catch (Throwable $e) {
             error_log('reporion audit: could not record ' . $action . ': ' . $e->getMessage());
         }
+    }
+
+    /**
+     * `page.read` (2026-12-17, docs/compliance-analysis.md G6): someone opened
+     * a patient page (Support\ReportPath::isPatientPage()) that is not
+     * public: the page view, a revision of it, its timeline, the API. A
+     * public page, or any other page, is not recorded: the notes app alone
+     * would fill the log. $via names the screen; $rev the revision shown.
+     */
+    public function recordRead(?string $actor, ?Request $request, PageRecord $record, string $via, ?int $rev = null): void
+    {
+        if ($record->visibility === 'public' || !ReportPath::isPatientPage($record->path, $record->frontmatter)) {
+            return;
+        }
+        $this->record('page.read', $actor ?? 'anonymous', $request, $record->pid, $record->path, $rev ?? $record->rev, extra: ['via' => $via]);
     }
 
     /** How this log names a page: `hmac:<hex>` with the instance secret, else pathHash() */

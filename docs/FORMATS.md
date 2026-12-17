@@ -803,8 +803,11 @@ in the log.
 
 **Built so far (`Audit\AuditLog`):** page create/save/revert/sign/delete from the browser, the
 JSON API, exports, logins, password changes (own, with
-`outcome: denied` for a wrong current password) and owner resets (`account` field). `page.read` of non-public
-pages is not recorded yet. Recording is best-effort: a failed append goes to the PHP error log
+`outcome: denied` for a wrong current password) and owner resets (`account` field). `page.read` (2026-12-17,
+`AuditLog::recordRead()`): someone, signed in or not (`anonymous` through an unlisted link), opened a
+patient page (a report path or a `patient` block) that is not public; `via` is `view`, `revision`,
+`timeline` or `api`, `rev` the revision shown. Other pages are not recorded (the notes app would
+fill the log); exports already are (`export`). Recording is best-effort: a failed append goes to the PHP error log
 and never fails the write it describes; `bin/reporion doctor` checks the directory is writable.
 **Never** the page path in clear (D1):`path_hash` only: `hmac:<hex>`, an HMAC of the path under a key derived from `auth.session_secret` (2026-12-17, `AuditLog::hashPath()`); lines written before, or with no secret, carry `sha256:<hex>`. The `from_hash` of a move is the same. Append-only, outside SQLite, rotated
 monthly, never pruned automatically.

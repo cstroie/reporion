@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Reporion\Controller;
 
+use Reporion\Audit\AuditLog;
 use Reporion\Auth\User;
 use Reporion\Exception\PageNotFoundException;
 use Reporion\Http\ChromeVars;
@@ -38,6 +39,8 @@ final class TimelineController
         private readonly PatientStudies $studies,
         // The Evolution panel (the reserved `evolution` prompt, 2026-10-07)
         private readonly ?Actions $aiActions = null,
+        // page.read of the report whose timeline is shown (2026-12-17)
+        private readonly ?AuditLog $audit = null,
     ) {
     }
 
@@ -55,6 +58,7 @@ final class TimelineController
         $pages = $this->studies->forRow($indexed, $principal);
 
         $current = $this->storage->read($path);
+        $this->audit?->recordRead($principal?->username, $request, $current, 'timeline');
         $patient = \is_array($current->frontmatter['patient'] ?? null) ? $current->frontmatter['patient'] : [];
 
         // Other exams that might belong to this patient but the exact

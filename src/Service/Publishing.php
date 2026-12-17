@@ -109,7 +109,7 @@ final class Publishing
     /** @param array<string, mixed> $frontmatter */
     public static function isPatientPage(string $path, array $frontmatter): bool
     {
-        return ReportPath::isReport($path) || \is_array($frontmatter['patient'] ?? null);
+        return ReportPath::isPatientPage($path, $frontmatter);
     }
 
     /**

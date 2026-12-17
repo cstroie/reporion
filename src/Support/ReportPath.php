@@ -27,6 +27,18 @@ final class ReportPath
     }
 
     /**
+     * Whether a page is about a patient: a report path, or a `patient` block
+     * in its frontmatter (2026-12-17: the D16 acknowledgement for unlisted,
+     * and the `page.read` audit)
+     *
+     * @param array<string, mixed> $frontmatter
+     */
+    public static function isPatientPage(string $path, array $frontmatter): bool
+    {
+        return self::isReport($path) || \is_array($frontmatter['patient'] ?? null);
+    }
+
+    /**
      * `reports` itself or any namespace below it, where a new page is a
      * report (the guided form), and where a listing is a patient worklist.
      * The namespace counterpart of isReport(), which also needs the leaf.
