@@ -416,6 +416,28 @@ final class ActionsTest extends StorageTestCase
         self::assertSame('Generic review.', $alone->specialUnder('reports', 'tags-review')?->prompt, 'the fallback\'s when no profile has one');
     }
 
+    public function testAScreenARoutingRowNamesTakesItsProfileAndServerElseTheNamespaces(): void
+    {
+        $this->storage->create('ai:profiles:reports:questions:archive', ['visibility' => 'private'], "Din rapoarte.\n", 'owner');
+        $this->storage->create('ai:profiles:qa:questions:archive', ['visibility' => 'private', 'model' => 'expert'], "From the archive.\n", 'owner');
+        $this->storage->create('ai:profiles:wiki:questions:archive-expand', ['visibility' => 'private'], "Expand.\n", 'owner');
+        $base = ['profile_map' => ['reports' => 'reports'], 'server_map' => ['reports' => 2], 'fallback_profile' => 'wiki'];
+
+        $plain = new Actions($this->routed($base), $this->storage, $this->index);
+        self::assertSame('Din rapoarte.', $plain->specialOf('ask', 'reports', 'ask-archive')?->prompt, 'no ask row: the reports profile');
+        self::assertSame('#2', $plain->specialOf('ask', 'reports', 'ask-archive')->server, 'on reports\' server');
+
+        $routed = new Actions($this->routed(['profile_map' => ['reports' => 'reports', 'ask' => 'qa']] + $base), $this->storage, $this->index);
+        $ask = $routed->specialOf('ask', 'reports', 'ask-archive');
+        self::assertSame('From the archive.', $ask?->prompt, 'the ask row\'s profile');
+        self::assertSame('expert', $ask->model);
+        self::assertNull($ask->server, 'the server in use: no server_map row for ask');
+        self::assertSame('Expand.', $routed->specialOf('ask', 'reports', 'ask-expand')?->prompt, 'a prompt qa lacks is the fallback\'s');
+
+        $served = new Actions($this->routed(['profile_map' => ['reports' => 'reports', 'ask' => 'qa'], 'server_map' => ['reports' => 2, 'ask' => 1], 'server' => 2] + $base), $this->storage, $this->index);
+        self::assertSame('#1', $served->specialOf('ask', 'reports', 'ask-archive')?->server, 'the ask row\'s server');
+    }
+
     public function testTheProposedPromptsMakeARailWithAQuestionBoxForAsk(): void
     {
         (new DefaultPrompts($this->storage, \dirname(__DIR__, 3) . '/resources/prompts'))->install('reports', 'owner', target: DefaultPrompts::RADIOLOGY);

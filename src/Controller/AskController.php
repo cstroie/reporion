@@ -30,8 +30,9 @@ use Reporion\Support\ReportPath;
  * Ask the archive (D53, 2026-10-19):
  *
  * - `GET /ask[?q=…]`: the screen, for a signed-in user (anyone else 404); it says so when
- *   the assistant is off or the profile serving `reports` has no
- *   `ask-archive` prompt.
+ *   the assistant is off or the profile serving it has no `ask-archive`
+ *   prompt: the one a routing row `ask` names (ai.profile_map), else the
+ *   profile serving `reports` (Actions::specialOf()).
  * - `POST /api/v1/ask {question, history?}` → `{data: {answer, sources: [{n, href,
  *   heading, text, study_date, modality, mine}], notices, context, ms, provider}}`:
  *   the passages of finished reports the caller can read that the question
@@ -47,6 +48,9 @@ use Reporion\Support\ReportPath;
  */
 final class AskController
 {
+    /** The screen's name in the AI routing table (`ai.profile_map`, `ai.server_map`): a row `ask` picks its profile and server, else the `reports` profile's prompts serve it */
+    public const SCREEN = 'ask';
+
     /** Places the passages from outside the wiki may take of the sources */
     private const OUTSIDE = 4;
 
@@ -238,11 +242,11 @@ final class AskController
 
     private function expandAction(): ?Action
     {
-        return $this->config->isConfigured() ? $this->actions->specialUnder(ReportPath::ROOT, 'ask-expand') : null;
+        return $this->config->isConfigured() ? $this->actions->specialOf(self::SCREEN, ReportPath::ROOT, 'ask-expand') : null;
     }
 
     private function action(): ?Action
     {
-        return $this->config->isConfigured() ? $this->actions->specialUnder(ReportPath::ROOT, 'ask-archive') : null;
+        return $this->config->isConfigured() ? $this->actions->specialOf(self::SCREEN, ReportPath::ROOT, 'ask-archive') : null;
     }
 }

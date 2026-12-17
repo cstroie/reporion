@@ -215,7 +215,7 @@ ai:                                  # the AI assistant (phase 15), edited in Ad
   prompt_profile: reports            # the prompt pages in use: ai:profiles:{profile}
   namespaces: [reports]              # where the Assistant is offered (prefix match)
   fallback_profile: default          # the profile for every other page; '' or absent: none there
-  profile_map: {}                    # {namespace: profile}, e.g. {reports:mri: mri} (D47, Admin → AI routing table, 2026-10-14: rows of namespace + profile, saved as these four settings)
+  profile_map: {}                    # {namespace: profile}, e.g. {reports:mri: mri} (D47, Admin → AI routing table, 2026-10-14: rows of namespace + profile, saved as these four settings; a row `ask` serves Ask the archive, 2026-12-17)
   eu_only: false                     # 2026-12-17: only outside servers whose `region` is eu are called (EgressGuard, `egress_region` otherwise); this network always
   server_map: {}                     # {namespace: slot}, e.g. {library: 2} (2026-11-01, the routing table's Server column): the server a namespace's Assistant asks; the most specific wins, the rest use `server`; an action's `{server}:{alias}` Model cell still wins
   embed_server: 1                    # Similar reports (phase 34e): the server of the one embedding model; null: off

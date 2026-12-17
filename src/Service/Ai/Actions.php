@@ -427,6 +427,21 @@ final class Actions
     }
 
     /**
+     * A reserved prompt of a screen that is no page (`ask`: Ask the archive, 2026-12-17): when
+     * a routing row names the screen (`ai.profile_map`, `ai.namespaces`), the profile and
+     * server it routes to, the fallback profile's page when that profile lacks one; else the
+     * prompt about no one page of $ns (specialUnder())
+     */
+    public function specialOf(string $screen, string $ns, string $id): ?Action
+    {
+        if ($this->config->routedProfileFor($screen) !== null) {
+            return $this->reserved($screen, $id, true);
+        }
+
+        return $this->specialUnder($ns, $id);
+    }
+
+    /**
      * The profile whose prompts serve a page: the one its frontmatter names
      * (`prompts:`), when that is a profile there is, else its namespace's
      * (AiConfig::profileFor())
