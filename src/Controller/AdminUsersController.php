@@ -11,6 +11,7 @@ use Reporion\Audit\AuditLog;
 use Reporion\Auth\AccessSummary;
 use Reporion\Auth\Group;
 use Reporion\Auth\GroupStoreInterface;
+use Reporion\Auth\TwoFactor;
 use Reporion\Auth\User;
 use Reporion\Auth\UserStoreInterface;
 use Reporion\Exception\AuthException;
@@ -43,7 +44,27 @@ final class AdminUsersController
         private readonly GroupStoreInterface $groups,
         private readonly IndexInterface $index,
         private readonly AuditLog $audit,
+        // Two-step sign-in (D69): an owner sees who has it and resets it for someone who lost the phone
+        private readonly ?TwoFactor $twoFactor = null,
     ) {
+    }
+
+    /**
+     * POST /admin/users/{username}/2fa-reset: an owner turns off someone's two-step sign-in (a
+     * lost phone and no recovery code), which also forgets their trusted browsers and ends their
+     * sessions. They set it up again on their profile.
+     */
+    public function resetTwoFactor(Request $request, string $username, ?User $principal): Response
+    {
+        self::assertOwner($principal);
+        $target = $this->target($username);
+        if ($this->twoFactor === null) {
+            throw new PageNotFoundException();
+        }
+        $this->twoFactor->disable($target);
+        $this->audit->record('auth.mfa_reset', $principal->username, $request, extra: ['account' => $username]);
+
+        return Response::redirect($request->basePath . '/admin/users/' . rawurlencode($username) . '?mfa=reset');
     }
 
     public function index(Request $request, ?User $principal): Response
@@ -184,7 +205,12 @@ final class AdminUsersController
             return $this->renderAccount($request, $principal, $target, null, null, $problem, ProfileController::passwordProblemField(self::str($f, 'new')));
         }
 
-        $this->users->save($target->with(passwordHash: password_hash(self::str($f, 'new'), \PASSWORD_ARGON2ID)));
+        $saved = $this->users->save($target->with(passwordHash: password_hash(self::str($f, 'new'), \PASSWORD_ARGON2ID)));
+        // The account's sessions end with its old password (D69): another's only, an owner
+        // changing their own here stays signed in (their profile's change ends the others)
+        if ($username !== $principal->username) {
+            $this->twoFactor?->endSessions($saved);
+        }
         $this->audit->record('password.reset', $principal->username, $request, extra: ['account' => $username]);
 
         return Response::redirect($request->basePath . '/admin/users/' . rawurlencode($username) . '?password=1');
@@ -227,6 +253,8 @@ final class AdminUsersController
                 'saved' => ($request->query['saved'] ?? '') === '1',
                 'passwordSaved' => ($request->query['password'] ?? '') === '1',
                 'isSelf' => $account->username === $principal->username,
+                'mfaEnabled' => $this->twoFactor?->isEnabled($account),
+                'mfaReset' => ($request->query['mfa'] ?? '') === 'reset',
                 'adminTab' => 'users',
                 'basePath' => $request->basePath,
             ] + ChromeVars::shell($request, $principal, $this->index, ''),

@@ -72,6 +72,7 @@ use Reporion\Http\PageTemplateRenderer;
 use Reporion\Http\Request;
 use Reporion\Http\Response;
 use Reporion\Http\Router;
+use Reporion\Http\ApiResponse;
 use Reporion\Http\Session;
 use Reporion\Http\Throttle;
 use Reporion\Support\ClientAddress;
@@ -178,7 +179,43 @@ final class Kernel
         private readonly ?\Closure $askable = null,
         /** @var list<string> `site.trusted_proxies`: proxies whose X-Forwarded-For is believed (Support\ClientAddress) */
         private readonly array $trustedProxies = [],
+        /** `auth.require_2fa` (D69): a response for a caller who must set up two-step sign-in first, else null */
+        private readonly ?\Closure $mfaGate = null,
     ) {
+    }
+
+    /**
+     * The `auth.require_2fa` gate (D69): a signed-in account the policy covers and that has no
+     * two-step sign-in yet reaches only /profile/2fa (and signing out) until it sets it up.
+     * Screens redirect there, the API answers 403 mfa_setup_required. Bearer tokens are not
+     * sessions and pass (a token is revoked on the profile, D69).
+     */
+    private static function mfaGate(Session $session, TwoFactor $twoFactor, string $policy): ?\Closure
+    {
+        if (!\in_array($policy, ['owners', 'radiologists', 'all'], true)) {
+            return null;
+        }
+
+        return static function (Request $request) use ($session, $twoFactor, $policy): ?Response {
+            $path = $request->path;
+            if ($path === '/logout' || $path === '/theme' || str_starts_with($path, '/login') || str_starts_with($path, '/profile/2fa')
+                || $path === '/profile/sessions/end' || str_starts_with($path, '/api/v1/session') || str_starts_with($path, '/assets/')) {
+                return null;
+            }
+            try {
+                $user = $session->principal($request);
+            } catch (Throwable) {
+                return null; // a bad bearer token: the route's own handling answers it
+            }
+            if ($user === null || $user->tokenNamespaces !== null || $twoFactor->isEnabled($user) || !TwoFactorController::requiredFor($policy, $user)) {
+                return null;
+            }
+            if (str_starts_with($path, '/api/') || $path === '/mcp') {
+                return ApiResponse::error(403, 'mfa_setup_required', t('mfa.required'));
+            }
+
+            return Response::redirect($request->basePath . '/profile/2fa');
+        };
     }
 
     /**
@@ -773,7 +810,7 @@ final class Kernel
             $editorPage,
         );
         $adminAi = new AdminAiController(new InstanceSettings((string) $config['paths']['data']), $config, $aiActions, new AiCheck(new EgressGuard()), $index, $audit, new DefaultPrompts($storage, $rootDir . '/resources/prompts'), self::libraryNamespace($config), $taskPanels);
-        $adminUsers = new AdminUsersController($users, $groups, $index, $audit);
+        $adminUsers = new AdminUsersController($users, $groups, $index, $audit, $twoFactor);
         $adminGroups = new AdminGroupsController($groups, $users, $index, $audit);
         $revisions = new RevisionsController($storage, $index, $audit, $render);
         $patientStudies = new PatientStudies($index);
@@ -1042,6 +1079,8 @@ final class Kernel
             => $adminUsers->profile($request, $params['username'], $session->principal($request)));
         $router->post('/admin/users/{username}/password', static fn (Request $request, array $params): Response
             => $adminUsers->setPassword($request, $params['username'], $session->principal($request)));
+        $router->post('/admin/users/{username}/2fa-reset', static fn (Request $request, array $params): Response
+            => $adminUsers->resetTwoFactor($request, $params['username'], $session->principal($request)));
         $router->get('/admin/users/{username}', static fn (Request $request, array $params): Response
             => $adminUsers->show($request, $params['username'], $session->principal($request)));
         $router->post('/admin/users/{username}', static fn (Request $request, array $params): Response
@@ -1260,7 +1299,7 @@ final class Kernel
         $router->get('/{path}', static fn (Request $request, array $params): Response
             => $pages->view($request, $params['path'], $session->principal($request)));
 
-        return new self($router, new ErrorMapper($index, $session), Feeds::clean((array) ($config['feeds']['namespaces'] ?? [])), static fn (): bool => $ask->available(), ClientAddress::clean((array) ($config['site']['trusted_proxies'] ?? [])));
+        return new self($router, new ErrorMapper($index, $session), Feeds::clean((array) ($config['feeds']['namespaces'] ?? [])), static fn (): bool => $ask->available(), ClientAddress::clean((array) ($config['site']['trusted_proxies'] ?? [])), self::mfaGate($session, $twoFactor, (string) $config['auth']['require_2fa']));
     }
 
     public function handle(Request $request): Response
@@ -1270,7 +1309,9 @@ final class Kernel
             $request = $request->withRemoteAddr(ClientAddress::resolve($request->remoteAddr, $request->forwardedFor, $this->trustedProxies));
         }
         try {
-            return $this->router->dispatch($request);
+            $gated = $this->mfaGate !== null ? ($this->mfaGate)($request) : null;
+
+            return $gated ?? $this->router->dispatch($request);
         } catch (Throwable $e) {
             return $this->errors->render($e, $request);
         }

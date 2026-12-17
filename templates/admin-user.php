@@ -116,6 +116,17 @@ include __DIR__ . '/partials/account-access.php';
 <footer><button class="btn btn-secondary" type="submit"><i class="ph ph-lock-key"></i><?= $e(t('admin.users.set_password')) ?></button></footer>
 </form>
 </div>
+<?php if (($mfaEnabled ?? null) !== null): ?>
+<div class="wk-panel" id="mfa">
+<header class="wk-panel-h"><hgroup><h2 class="wk-eyebrow"><?= $e(t('mfa.title')) ?></h2><p class="wk-dim"><?= $e(t($mfaEnabled ? 'admin.users.mfa_on' : 'admin.users.mfa_off')) ?></p></hgroup></header>
+<?php if ($mfaReset ?? false): ?><div class="wk-notice wk-mb-3 wk-notice-ok" role="status"><i class="ph ph-check"></i><div><?= $e(t('admin.users.mfa_reset_done')) ?></div></div><?php endif; ?>
+<?php if ($mfaEnabled): ?>
+<form class="wk-form" action="<?= $b ?>/admin/users/<?= $u ?>/2fa-reset" method="post" data-confirm="<?= $e(t('admin.users.mfa_reset_prompt')) ?>" data-confirm-label="<?= $e(t('admin.users.mfa_reset')) ?>">
+<footer><p class="wk-dim wk-text-sm"><?= $e(t('admin.users.mfa_reset_help')) ?></p><button class="btn btn-secondary btn-danger" type="submit"><i class="ph ph-shield-slash" aria-hidden="true"></i><?= $e(t('admin.users.mfa_reset')) ?></button></footer>
+</form>
+<?php endif; ?>
+</div>
+<?php endif; ?>
 <div class="wk-panel" id="status">
 <header class="wk-panel-h"><hgroup><h2 class="wk-eyebrow"><?= $e(t('admin.users.col_status')) ?></h2><p class="wk-dim"><?= $e(t($account->active ? 'admin.users.active_help' : 'admin.users.inactive_help')) ?></p></hgroup><span class="tag <?= $account->active ? 'tag-outline' : 'tag-neutral' ?>"><?= $e(t($account->active ? 'admin.users.active' : 'admin.users.inactive')) ?></span></header>
 <?php if ($account->active): ?>

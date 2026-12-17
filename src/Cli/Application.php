@@ -15,6 +15,7 @@ use Reporion\Service\Maintenance\PatientCsvTask;
 use Reporion\Service\PageMoves;
 use Reporion\Auth\FlatFileGroupStore;
 use Reporion\Auth\FlatFileUserStore;
+use Reporion\Auth\TwoFactor;
 use Reporion\Index\Sqlite;
 use Reporion\Kernel;
 use Reporion\Plugin\Hooks;
@@ -298,6 +299,8 @@ final class Application
         });
         $app->register('user:create', UserCreateCommand::class, static fn (): CommandInterface
             => new UserCreateCommand(new FlatFileUserStore((string) $config['paths']['data']), new FlatFileGroupStore((string) $config['paths']['data'])));
+        $app->register('user:2fa-reset', UserTwoFactorResetCommand::class, static fn (): CommandInterface
+            => new UserTwoFactorResetCommand($users = new FlatFileUserStore((string) $config['paths']['data']), new TwoFactor($users, (string) ($config['auth']['session_secret'] ?? '')), $audit()));
         $app->register('group:create', GroupCreateCommand::class, static fn (): CommandInterface
             => new GroupCreateCommand(new FlatFileGroupStore((string) $config['paths']['data'])));
 
