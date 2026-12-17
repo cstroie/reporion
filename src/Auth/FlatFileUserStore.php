@@ -114,6 +114,7 @@ final class FlatFileUserStore implements UserStoreInterface
             views: SavedViews::clean($user->views),
             fullName: trim($user->fullName),
             marks: LibraryMarks::clean($user->marks),
+            security: SecurityRecord::clean($user->security),
         );
         $this->write($updated);
 
@@ -181,10 +182,11 @@ final class FlatFileUserStore implements UserStoreInterface
             'stamp' => $user->stamp,
             'views' => $user->views,
             'marks' => (object) $user->marks,
+            'security' => (object) $user->security,
         ], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
         AtomicWriter::put($this->userPath($user->username), $json . "\n");
-        // Password hash and API tokens: the web server's user and group only
+        // Password hash, API tokens and the two-factor record: the web server's user and group only
         @chmod($this->userPath($user->username), 0640);
     }
 
@@ -244,6 +246,7 @@ final class FlatFileUserStore implements UserStoreInterface
             views: SavedViews::clean($decoded['views'] ?? []),
             fullName: \is_string($decoded['full_name'] ?? null) ? $decoded['full_name'] : '',
             marks: LibraryMarks::clean($decoded['marks'] ?? []),
+            security: SecurityRecord::clean($decoded['security'] ?? []),
         ));
     }
 

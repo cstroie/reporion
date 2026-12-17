@@ -68,6 +68,11 @@ final class User
         // The account's marks on library sources (2026-11-15): reading status and star by pid; Auth\LibraryMarks.
         /** @var array<string, array{status?: string, star?: true}> */
         public readonly array $marks = [],
+        // Two-factor sign-in and sessions (D69): the TOTP secret (encrypted, Auth\TwoFactor), its last
+        // accepted step, the recovery codes' hashes, the trusted devices, and `sessions_after`, the
+        // time before which every session cookie of the account is refused. Auth\SecurityRecord cleans it.
+        /** @var array<string, mixed> */
+        public readonly array $security = [],
     ) {
         // roleOn() calls Grant::covers() on every element without a further
         // type check: a bare string or anything non-Grant slipping in here
@@ -90,8 +95,9 @@ final class User
      * @param ?list<string> $groups
      * @param ?list<array{name: string, query: string}> $views
      * @param ?array<string, array{status?: string, star?: true}> $marks
+     * @param ?array<string, mixed> $security
      */
-    public function with(?bool $active = null, ?string $displayName = null, ?string $title = null, ?string $passwordHash = null, ?array $tokens = null, ?array $pins = null, ?bool $radiologist = null, ?array $grants = null, ?array $groups = null, ?bool $isOwner = null, ?string $stamp = null, ?array $views = null, ?string $fullName = null, ?array $marks = null): self
+    public function with(?bool $active = null, ?string $displayName = null, ?string $title = null, ?string $passwordHash = null, ?array $tokens = null, ?array $pins = null, ?bool $radiologist = null, ?array $grants = null, ?array $groups = null, ?bool $isOwner = null, ?string $stamp = null, ?array $views = null, ?string $fullName = null, ?array $marks = null, ?array $security = null): self
     {
         return new self(
             $this->username,
@@ -114,6 +120,7 @@ final class User
             $fullName ?? $this->fullName,
             $this->tokenNamespaces,
             $marks ?? $this->marks,
+            $security ?? $this->security,
         );
     }
 
@@ -138,7 +145,7 @@ final class User
         return new self(
             $this->username, $this->passwordHash, $this->isOwner, $this->grants, $this->active,
             $this->createdAt, $this->updatedAt, $this->displayName, $this->title, $this->tokens,
-            $this->pins, $this->radiologist, $this->groups, $grants, $radiologist, $this->stamp, $this->views, $this->fullName, $this->tokenNamespaces, $this->marks,
+            $this->pins, $this->radiologist, $this->groups, $grants, $radiologist, $this->stamp, $this->views, $this->fullName, $this->tokenNamespaces, $this->marks, $this->security,
         );
     }
 
@@ -174,6 +181,7 @@ final class User
             $this->pins, $this->isRadiologist(), $this->groups, [], false, $this->stamp, $this->views, $this->fullName,
             array_values($namespaces),
             $this->marks,
+            $this->security,
         );
     }
 
