@@ -109,6 +109,9 @@ able to read it in twenty years** because it is plain text in a plain folder.
 ### Privacy and accountability by default
 - **Private unless you say otherwise**, page by page: private, unlisted, or public, with an
   explicit acknowledgement before anything is made public.
+- **Optional two-step sign-in** (TOTP) per account: scan a QR code with any authenticator app,
+  keep one-time recovery codes, trust a browser for 30 days. An instance can require it for
+  owners, radiologists or everyone (`auth.require_2fa`).
 - **A full audit log** of writes, signatures, exports, and logins: keyed to an anonymous page id,
   never a path or patient name.
 - **Signed means signed.** A signature's digest is checked against the stored bytes on every view;
