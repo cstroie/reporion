@@ -47,7 +47,7 @@ Risk: **H** (likely breach or serious harm today), **M** (gap to close before wi
 | G7 | Erasure is incomplete: purge leaves media blobs, journal lines (path in clear), audit lines, backups, `.pre-restore-*` copies, the orphan `data/import-map.json` / `page-import-map.json`, and browser IndexedDB drafts. | `src/Storage/FileTree.php:1332-1345`, `src/Storage/Journal.php` | M |
 | G8 | No retention policy: audit, journal, attic, tar backups are kept forever; only the trash is purged (30 days). Staff IP/UA in the audit log have no limit. | `docs/FORMATS.md:807`, `src/Service/Maintenance/TrashPurgeTask.php` | M |
 | G9 | No "everything about patient X" export (reports, history, comments, media, access log) and no restriction-of-processing flag (Art. 15, 18, 20). | `src/Controller/TimelineController.php`, `ExportController.php:210` | M |
-| G10 | Public site: no privacy notice, controller identity or DPO contact. Only functional cookies (theme), no analytics, self-hosted assets. Good. | `templates/layout-public.php`, `src/Controller/ThemeController.php` | L |
+| G10 | Public site: no privacy notice, controller identity or DPO contact. Only functional cookies (theme), no analytics, self-hosted assets. Good. | `templates/layout-public.php`, `src/Controller/ThemeController.php` | L: *a template is in this branch (`docs/privacy-notice-template.md`); publishing it is the deployer's* |
 | G11 | No ROPA, DPIA, processor list, AI-server register, incident/breach procedure in the repo or the wiki. | grep: 0 hits | **H** (D, organisational) |
 
 Things done well, and worth keeping: private by default and visibility in the query (invariant 6);
@@ -135,7 +135,10 @@ information used for diagnostic or therapeutic decisions is at least **class IIa
 | `clinicgen` / `dossier` "suggestions": differential, protocol, red flags | **Likely MDSW** | |
 
 The README line "Not a medical device" (`README.md:169`) does not decide this; the intended purpose
-shown in the UI and prompts does.
+shown in the UI and prompts does. *This branch adds an "Intended use" section to the README and a
+line under the assistant's actions (draft, not a diagnosis, not a medical device, the signer stays
+responsible). That states the purpose, but it does not change what the diagnosis, urgency and
+RAPNO prompts do. Narrowing or disabling those remains the P1 decision below.*
 
 **Options:**
 1. **D, in-house exemption (MDR Art. 5(5)).** For *health institutions* that make and use the device

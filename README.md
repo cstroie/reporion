@@ -166,8 +166,27 @@ apply to human contributors too.
 
 ## Status
 
-Pre-alpha, built in the open. Not a medical device; it stores and indexes documents you write.
-You are responsible for the lawful handling of the data you put in it.
+Pre-alpha, built in the open. You are responsible for the lawful handling of the data you put in it.
+
+## Intended use
+
+Reporion stores, indexes, versions, signs and exports documents written by people: radiology
+reports, protocols, notes, a reference library. It is **not a medical device** and is not
+intended to diagnose, triage, monitor or choose a treatment. Its checks (laterality, blanks, the
+imaging guide's warnings) are writing aids that never block a report.
+
+The optional AI assistant is off until an owner connects a language model server. Everything it
+proposes is a draft for a qualified clinician, who reads, corrects and signs the report and stays
+responsible for it (D8: nothing it writes is applied without them). Some of its example prompts
+(conclusions, differentials, urgency, response categories, next steps) touch clinical decisions:
+a deployer who enables them is the one who decides whether that use is in scope of the EU Medical
+Device Regulation (MDR 2017/745) and the AI Act where they work, and should switch off any they
+cannot justify. Before sending report text to a server outside your network, read
+[docs/compliance-analysis.md](docs/compliance-analysis.md): GDPR, transfers, and what the
+de-identification does and does not take out. A privacy notice skeleton for the public site is in
+[docs/privacy-notice-template.md](docs/privacy-notice-template.md).
+
+This is not legal advice.
 
 ## Licence
 

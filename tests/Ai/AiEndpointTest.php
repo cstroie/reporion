@@ -282,6 +282,7 @@ final class AiEndpointTest extends HttpTestCase
         $editor = $this->page('mihai', '/' . self::PATH . '/edit')->body;
         self::assertStringContainsString('<aside class="wk-ai wk-rail" id="editor-ai"', $editor);
         self::assertStringContainsString('data-ai-action="conclusion"', $editor);
+        self::assertStringContainsString(htmlspecialchars(t('editor.ai.intended_use'), ENT_QUOTES), $editor, 'the intended use next to the actions');
         self::assertStringContainsString('127.0.0.1 · test-model · on this network · audit logged', $editor);
         self::assertStringContainsString('title="127.0.0.1 · test-model">Server 1</span>', $editor, 'the rail head names the server in use');
         self::assertStringContainsString('js/editor-ai.js', $editor);

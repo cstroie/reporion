@@ -1786,6 +1786,7 @@ return [
     'editor.ai.no_identifiers' => 'no patient identifiers',
     'editor.ai.local'     => '%s · on this network · audit logged',
     'editor.ai.external'  => '%s · outside this network · audit logged',
+    'editor.ai.intended_use' => 'A language model\'s draft, not a diagnosis and not a medical device: check every word against the images and the record. You sign the report and remain responsible for it.',
     'editor.ai.last'      => 'Last call',
     'editor.ai.last.action' => 'action',
     'editor.ai.last.model' => 'model',

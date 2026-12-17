@@ -322,7 +322,8 @@ $tb = static fn (string $action, string $icon, string $key, bool $show = true): 
 <?php endif; ?>
 <?php endforeach; ?>
 </div>
-<div class="wk-ai-ctx"><span class="wk-eyebrow"><?= htmlspecialchars(t('editor.ai.context'), ENT_QUOTES) ?></span><div class="wk-links" id="editor-ai-context"><span class="wk-chip wk-chip-off"><?= htmlspecialchars(t('editor.ai.no_identifiers'), ENT_QUOTES) ?></span></div><p class="wk-mono wk-dim"><?= htmlspecialchars(t($ai['external'] ? 'editor.ai.external' : 'editor.ai.local', [$ai['provider']]), ENT_QUOTES) ?></p></div>
+<div class="wk-ai-ctx"><span class="wk-eyebrow"><?= htmlspecialchars(t('editor.ai.context'), ENT_QUOTES) ?></span><div class="wk-links" id="editor-ai-context"><span class="wk-chip wk-chip-off"><?= htmlspecialchars(t('editor.ai.no_identifiers'), ENT_QUOTES) ?></span></div><p class="wk-mono wk-dim"><?= htmlspecialchars(t($ai['external'] ? 'editor.ai.external' : 'editor.ai.local', [$ai['provider']]), ENT_QUOTES) ?></p>
+<p class="wk-dim wk-text-xs wk-ai-intended"><?= htmlspecialchars(t('editor.ai.intended_use'), ENT_QUOTES) ?></p></div>
 <div class="wk-ai-last" id="editor-ai-last" hidden><span class="wk-eyebrow"><?= htmlspecialchars(t('editor.ai.last'), ENT_QUOTES) ?></span><dl class="wk-mono" id="editor-ai-last-list"></dl></div>
 </div>
 </details>
