@@ -59,6 +59,12 @@ $icon = $e(Asset::url($basePath, 'notes/icon.svg'));
 <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
 <label class="nt-field"><span><?= $e(t('auth.password')) ?></span>
 <input type="password" name="password" autocomplete="current-password" required></label>
+<div data-signin-code hidden>
+<p><?= $e(t('auth.mfa_lead')) ?></p>
+<label class="nt-field"><span><?= $e(t('auth.mfa_code')) ?></span>
+<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="16"></label>
+<label class="nt-field nt-check"><input type="checkbox" name="trust" value="1"> <span><?= $e(t('auth.mfa_trust')) ?></span></label>
+</div>
 <button class="nt-btn nt-btn-primary nt-btn-block" type="submit"><?= $e(t('auth.submit')) ?></button>
 </form>
 </section>

@@ -1018,11 +1018,31 @@
     showStatus();
   }
 
+  // Two-step sign-in (D69): a password step answered 401 mfa_required asks for the code next,
+  // sent to /session/2fa with the pending cookie the first step set
+  var codeStep = el.signin.querySelector('[data-signin-code]');
+  function askCode(on) {
+    codeStep.hidden = !on;
+    codeStep.querySelector('[name=code]').required = on;
+    el.signin.querySelectorAll('[name=username], [name=password]').forEach(function (input) { input.disabled = on; });
+    if (on) codeStep.querySelector('[name=code]').focus();
+  }
+
   el.signin.addEventListener('submit', function (event) {
     event.preventDefault();
     var form = new FormData(el.signin);
-    api('POST', '/session', { username: String(form.get('username') || ''), password: String(form.get('password') || ''), remember: true }).then(function (r) {
-      if (r.status !== 200 || !r.data) { notice('error', t('auth.invalid'), false); return null; }
+    var request = !codeStep.hidden
+      ? api('POST', '/session/2fa', { code: String(form.get('code') || ''), trust: form.get('trust') === '1' })
+      : api('POST', '/session', { username: String(form.get('username') || ''), password: String(form.get('password') || ''), remember: true });
+    request.then(function (r) {
+      var code = r.data && r.data.error ? r.data.error.code : null;
+      if (code === 'mfa_required') { askCode(true); return null; }
+      if (r.status !== 200 || !r.data) {
+        if (code === 'not_signed_in') { askCode(false); notice('error', t('auth.mfa_expired'), false); return null; }
+        notice('error', t(code === 'invalid_code' ? 'auth.mfa_invalid' : (r.status === 429 ? (codeStep.hidden ? 'auth.throttled' : 'auth.mfa_throttled') : 'auth.invalid')), false);
+        return null;
+      }
+      askCode(false);
       el.signin.reset();
       state.online = true;
       return start(r.data.data).then(function () { return sync(); });

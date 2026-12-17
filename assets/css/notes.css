@@ -112,6 +112,9 @@ html:has(> .nt) { height: 100%; }
 .nt-field { display: flex; flex-direction: column; gap: 6px; text-align: left; font-size: 13px; font-weight: 600; color: var(--nt-muted); }
 .nt-field input { height: 48px; padding: 0 16px; border: 1px solid var(--nt-line); border-radius: 12px; background: var(--nt-bg); font-size: 16px; font-weight: 400; }
 .nt-field input:focus { border-color: color-mix(in srgb, var(--nt-accent) 50%, var(--nt-line)); background: var(--nt-card); }
+.nt-signin-card [data-signin-code]:not([hidden]) { display: grid; gap: 12px; }
+.nt-check { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; }
+.nt-check input { height: auto; width: auto; }
 
 /* ---- sign-in ---- */
 

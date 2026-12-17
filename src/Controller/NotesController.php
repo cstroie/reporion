@@ -58,7 +58,7 @@ final class NotesController
         'notes.update_ready', 'notes.update_reload', 'notes.install', 'notes.install_ready', 'notes.install_desktop', 'notes.install_mac',
         'notes.install_ios', 'notes.install_later', 'notes.installed', 'notes.saved', 'notes.edited_at',
         'notes.not_synced_one', 'notes.signed_in_as', 'notes.tags', 'notes.tag_remove', 'notes.all', 'notes.shared', 'notes.share_lost',
-        'auth.username', 'auth.password', 'auth.submit', 'auth.invalid', 'nav.signin', 'app.name',
+        'auth.username', 'auth.password', 'auth.submit', 'auth.invalid', 'auth.mfa_invalid', 'auth.mfa_throttled', 'auth.mfa_expired', 'auth.throttled', 'nav.signin', 'app.name',
     ];
 
     public function shell(Request $request): Response
