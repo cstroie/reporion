@@ -16,7 +16,13 @@ use Reporion\Exception\SessionSecretMissingException;
 
 /**
  * D35: multiple accounts, a signed session cookie carrying a username (not
- * a bare owner flag), no 2FA. The cookie is only ever a *claim*: the
+ * a bare owner flag). D69 (amends D35): an account may have two-factor
+ * sign-in; until its second step passes, the password step gets only a
+ * short *pending* cookie (`{name}_mfa`, never a session), and a trusted
+ * browser carries a device cookie (`{name}_device`, Auth\TwoFactor). A
+ * session cookie issued (`iat`) before the account's `sessions_after` is
+ * refused: sign-out everywhere, password change, two-factor off or reset.
+ * The cookie is only ever a *claim*: the
  * account record in UserStoreInterface is what's actually trusted, so
  * every resolution re-reads it, which is also what makes a role change or
  * a disabled account (`User::$active`) take effect on the very next
@@ -163,7 +169,14 @@ final class Session
             return null;
         }
 
-        return $user !== null && $user->active ? $user : null;
+        if ($user === null || !$user->active) {
+            return null;
+        }
+        // The account's session epoch (D69): a cookie from before it is over
+        $after = $user->security['sessions_after'] ?? null;
+        $iat = $this->verifiedPayload($cookie)['iat'] ?? 0;
+
+        return \is_int($after) && (!\is_int($iat) || $iat < $after) ? null : $user;
     }
 
     public function isOwner(Request $request): bool
@@ -183,13 +196,77 @@ final class Session
         }
 
         $claims = $remember
-            ? ['username' => $username, 'exp' => time() + $this->rememberSeconds, 'rem' => true]
-            : ['username' => $username, 'exp' => time() + $this->lifetimeSeconds];
+            ? ['username' => $username, 'exp' => time() + $this->rememberSeconds, 'iat' => time(), 'rem' => true]
+            : ['username' => $username, 'exp' => time() + $this->lifetimeSeconds, 'iat' => time()];
+
+        return $this->sign($claims);
+    }
+
+    /** @param array<string, mixed> $claims */
+    private function sign(array $claims): string
+    {
         $payload = (string) json_encode($claims, JSON_THROW_ON_ERROR);
         $encodedPayload = self::base64UrlEncode($payload);
         $signature = self::base64UrlEncode(hash_hmac('sha256', $encodedPayload, $this->secret, true));
 
         return $encodedPayload . '.' . $signature;
+    }
+
+    /** Seconds a password step stays good for its second step (D69) */
+    public const PENDING_SECONDS = 300;
+
+    /**
+     * Set-Cookie for the password step of a two-factor account (D69): a signed, 5-minute claim
+     * naming the account, under its own cookie name and with `stage: mfa`, so it can never be
+     * taken for a session. $remember is carried to the session the second step issues.
+     */
+    public function pendingCookieHeader(string $username, bool $secure = false, bool $remember = false): string
+    {
+        if (!$this->hasSecret()) {
+            throw new SessionSecretMissingException();
+        }
+        $value = rawurlencode($this->sign(['username' => $username, 'exp' => time() + self::PENDING_SECONDS, 'iat' => time(), 'stage' => 'mfa', 'rem' => $remember]));
+
+        return "{$this->cookieName}_mfa={$value}; Path=/; Max-Age=" . self::PENDING_SECONDS . '; HttpOnly; SameSite=Lax' . ($secure ? '; Secure' : '');
+    }
+
+    public function clearPendingCookieHeader(bool $secure = false): string
+    {
+        return "{$this->cookieName}_mfa=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax" . ($secure ? '; Secure' : '');
+    }
+
+    /**
+     * The account a request's pending cookie names, with whether it asked to be remembered, or
+     * null: unsigned, expired, not a pending claim, or the account gone or deactivated
+     *
+     * @return ?array{user: User, remember: bool}
+     */
+    public function pending(Request $request): ?array
+    {
+        $cookie = $request->cookie($this->cookieName . '_mfa');
+        $payload = $cookie !== null ? $this->verifiedPayload($cookie, 'mfa') : null;
+        if ($payload === null) {
+            return null;
+        }
+        try {
+            $user = $this->users->find($payload['username']);
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+
+        return $user !== null && $user->active ? ['user' => $user, 'remember' => ($payload['rem'] ?? false) === true] : null;
+    }
+
+    /** The trusted-device cookie of a request (D69), as sent; Auth\TwoFactor checks it */
+    public function deviceCookie(Request $request): ?string
+    {
+        return $request->cookie($this->cookieName . '_device');
+    }
+
+    /** Set-Cookie for a trusted device: fixed lifetime, never renewed by use */
+    public function deviceCookieHeader(string $value, int $maxAge, bool $secure = false): string
+    {
+        return "{$this->cookieName}_device=" . rawurlencode($value) . "; Path=/; Max-Age={$maxAge}; HttpOnly; SameSite=Lax" . ($secure ? '; Secure' : '');
     }
 
     /**
@@ -225,6 +302,11 @@ final class Session
         if ($payload === null || ($payload['rem'] ?? false) !== true || $payload['exp'] - time() > intdiv($this->rememberSeconds, 2)) {
             return null;
         }
+        // Only a cookie still good for its account is renewed: a fresh `iat` must never revive
+        // one its account's sessions_after (D69) or deactivation has ended
+        if ($this->cookiePrincipal($request) === null) {
+            return null;
+        }
 
         return $this->loginCookieHeader($payload['username'], $request->secure, true);
     }
@@ -242,8 +324,13 @@ final class Session
         return $this->verifiedPayload($cookie)['username'] ?? null;
     }
 
-    /** @return array{username: string, exp: int, rem?: mixed}|null */
-    private function verifiedPayload(string $cookie): ?array
+    /**
+     * A signed, unexpired payload of the kind asked for: a session (no `stage`) by default, a
+     * pending second step for $stage 'mfa'. One kind is never accepted as the other.
+     *
+     * @return array{username: string, exp: int, iat?: mixed, rem?: mixed, stage?: mixed}|null
+     */
+    private function verifiedPayload(string $cookie, ?string $stage = null): ?array
     {
         $parts = explode('.', $cookie, 2);
         if (\count($parts) !== 2) {
@@ -267,6 +354,9 @@ final class Session
 
         $exp = $payload['exp'] ?? 0;
         if (!\is_int($exp) || $exp <= time()) {
+            return null;
+        }
+        if (($payload['stage'] ?? null) !== $stage) {
             return null;
         }
 

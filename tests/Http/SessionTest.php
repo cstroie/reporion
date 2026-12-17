@@ -211,4 +211,54 @@ final class SessionTest extends TestCase
         $plain = new Request('GET', '/x', cookies: ['reporion' => $short->issue('alice')]);
         self::assertNull($long->renewCookieHeader($plain));
     }
+
+    public function testACookieIssuedBeforeTheAccountsSessionEpochIsRefused(): void
+    {
+        $users = new InMemoryUserStore();
+        $users->put(new User('alice', 'x', false, [], true, 'now', 'now'));
+        $session = new Session('secret', 'reporion', 3600, $users);
+        $old = $session->issue('alice');
+        $users->put(new User('alice', 'x', false, [], true, 'now', 'now', security: ['sessions_after' => time() + 1]));
+
+        self::assertNull($session->principal(new Request('GET', '/x', cookies: ['reporion' => $old])));
+    }
+
+    public function testACookieIssuedAfterTheEpochIsGood(): void
+    {
+        $users = new InMemoryUserStore();
+        $users->put(new User('alice', 'x', false, [], true, 'now', 'now', security: ['sessions_after' => time()]));
+        $session = new Session('secret', 'reporion', 3600, $users);
+
+        self::assertSame('alice', $session->principal(new Request('GET', '/x', cookies: ['reporion' => $session->issue('alice')]))?->username);
+    }
+
+    public function testARevokedRememberedCookieIsNotRenewed(): void
+    {
+        $users = new InMemoryUserStore();
+        $users->put(new User('alice', 'x', false, [], true, 'now', 'now'));
+        // a cookie remembered for 60 s, read where remembering lasts 3600 s: past half its life
+        $short = new Session('secret', 'reporion', 3600, $users, rememberSeconds: 60);
+        $session = new Session('secret', 'reporion', 3600, $users, rememberSeconds: 3600);
+        preg_match('/reporion=([^;]+)/', $short->loginCookieHeader('alice', false, true), $m);
+        $request = new Request('GET', '/x', cookies: ['reporion' => rawurldecode($m[1])]);
+        self::assertNotNull($session->renewCookieHeader($request));
+
+        $users->put(new User('alice', 'x', false, [], true, 'now', 'now', security: ['sessions_after' => time() + 1]));
+        self::assertNull($session->renewCookieHeader($request));
+    }
+
+    public function testAPendingCookieIsNeverASessionAndASessionNeverPending(): void
+    {
+        $users = new InMemoryUserStore();
+        $users->put(new User('alice', 'x', false, [], true, 'now', 'now'));
+        $session = new Session('secret', 'reporion', 3600, $users);
+        preg_match('/reporion_mfa=([^;]+)/', $session->pendingCookieHeader('alice', false, true), $m);
+        $pending = rawurldecode($m[1]);
+
+        self::assertNull($session->principal(new Request('GET', '/x', cookies: ['reporion' => $pending])));
+        self::assertNull($session->pending(new Request('GET', '/x', cookies: ['reporion_mfa' => $session->issue('alice')])));
+        $found = $session->pending(new Request('GET', '/x', cookies: ['reporion_mfa' => $pending]));
+        self::assertSame('alice', $found['user']->username ?? null);
+        self::assertTrue($found['remember'] ?? false);
+    }
 }
