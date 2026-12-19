@@ -388,12 +388,12 @@ final class NewReport
             if ($indication !== '') {
                 $body .= 'Indicație: ' . $indication . "\n\n";
             }
-            if (\count($exams) === 1) {
-                $body .= ($exams[0]['title'] ?? '') !== '' ? '## ' . $exams[0]['title'] . "\n\n" : '';
-            } else {
-                foreach ($exams as $exam) {
-                    $body .= '## ' . ($exam['title'] ?? '') . "\n\n### Descriere\n\n### Concluzii\n\n";
+            // Each exam's part starts as a list, one `-` to type after (2026-12-19, owner's request)
+            foreach ($exams as $exam) {
+                if (($exam['title'] ?? '') !== '' || \count($exams) > 1) {
+                    $body .= '## ' . ($exam['title'] ?? '') . "\n\n";
                 }
+                $body .= "-\n\n";
             }
             $patient = array_filter([
                 'name' => $v['name'],

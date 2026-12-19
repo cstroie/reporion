@@ -71,7 +71,7 @@ final class NewReportTest extends HttpTestCase
         self::assertSame(['name' => 'Popescu Ana Maria', 'sex' => 'F', 'born' => 1980, 'cnp' => $cnp], $fm['patient'], 'from the CNP; never the template\'s patient');
         self::assertSame('spine-lumbar-v2', $fm['exams'][0]['protocol'], 'on its exam (phase 27)');
         self::assertSame('templates:mri:lombar', $fm['exams'][0]['template']);
-        self::assertSame("# Popescu Ana Maria\n\nIndicație: Lombalgie.\n\n## RM coloana lombara\n", $page->body, "the patient's name heads the text, the indication is the shared text, the exam its part (FORMATS.md §11); the template's text is not copied");
+        self::assertSame("# Popescu Ana Maria\n\nIndicație: Lombalgie.\n\n## RM coloana lombara\n\n-\n", $page->body, "the patient's name heads the text, the indication is the shared text, the exam its part (FORMATS.md §11), started as a list; the template's text is not copied");
         self::assertSame('draft', $page->status);
 
         $audit = (string) file_get_contents($this->dataRoot . '/audit/' . date('Y-m') . '.ndjson');
@@ -106,7 +106,7 @@ final class NewReportTest extends HttpTestCase
 
         self::assertSame('IRM Genunchi', $page->frontmatter['exams'][0]['title']);
         self::assertSame(['msk'], $page->frontmatter['exams'][0]['region'], "the template's region is the default");
-        self::assertSame("# Popescu Ana Maria\n\n## IRM Genunchi\n", $page->body, "the template's name is not in the report, nor its text");
+        self::assertSame("# Popescu Ana Maria\n\n## IRM Genunchi\n\n-\n", $page->body, "the template's name is not in the report, nor its text");
     }
 
     public function testTheRegionsTheFormSendsBeatTheTemplatesAndTheTypedTitleBeatsItsExam(): void
@@ -265,7 +265,7 @@ final class NewReportTest extends HttpTestCase
         self::assertFalse($this->exists(self::PATH));
         self::assertStringNotContainsString('/edit?raw=1', $opened->body, 'no Raw edit: its GET would lose the carried fields');
         self::assertStringNotContainsString('MV-MR-26-0001', $opened->body, 'no number taken from the client');
-        self::assertStringContainsString("Indicație: Cefalee.\n\n## IRM cerebral", $opened->body, 'the indication above the exam heading');
+        self::assertStringContainsString("Indicație: Cefalee.\n\n## IRM cerebral\n\n-\n", $opened->body, 'the indication above the exam heading');
         self::assertFileDoesNotExist($this->dataRoot . '/audit/' . date('Y-m') . '.ndjson', 'nothing audited');
 
         $saved = $this->saveOpened($opened, $this->cookie('owner'), ['body' => "# Popescu Ana Maria\n\n## IRM cerebral\n\nText.\n"]);
@@ -346,10 +346,10 @@ final class NewReportTest extends HttpTestCase
             ['title' => 'IRM coloană lombară', 'region' => ['spine'], 'accession' => 'MV-MR-26-0003'],
         ], $fm['exams']);
         self::assertSame(
-            "# Popescu Ana Maria\n\n## IRM genunchi drept\n\n### Descriere\n\n### Concluzii\n\n## IRM genunchi stâng\n\n### Descriere\n\n### Concluzii\n\n## IRM coloană lombară\n\n### Descriere\n\n### Concluzii\n",
+            "# Popescu Ana Maria\n\n## IRM genunchi drept\n\n-\n\n## IRM genunchi stâng\n\n-\n\n## IRM coloană lombară\n\n-\n",
             $page->body
         );
-        self::assertSame([], \Reporion\Support\Exams::problems($fm, $page->body), 'whole from the start');
+        self::assertSame(['exams.1.conclusion', 'exams.2.conclusion', 'exams.3.conclusion'], \Reporion\Support\Exams::problems($fm, $page->body), 'each exam a list to fill; signing waits for its conclusion (D7)');
 
         // The next report does not reuse the 2nd or 3rd number (D20)
         $next = $this->create('owner', ['action' => 'create', 'name' => 'IONESCU Test', 'title' => 'IRM cerebral'] + $this->minimal());
@@ -430,7 +430,7 @@ final class NewReportTest extends HttpTestCase
 
         $page = $this->storage()->read(self::PATH);
         self::assertCount(1, $page->frontmatter['exams']);
-        self::assertSame("# Popescu Ana Maria\n\n## IRM cerebral\n", $page->body, 'one ## as before, no sections forced');
+        self::assertSame("# Popescu Ana Maria\n\n## IRM cerebral\n\n-\n", $page->body, 'one ## and a list to start, no sections forced');
     }
 
     /**
