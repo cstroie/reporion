@@ -273,6 +273,7 @@
       clearTimeout(timer);
       if (!auto || auto.checked) timer = setTimeout(function () { recall(false); }, IDLE_MS);
     });
+    var isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
     pane.addEventListener('keydown', function (event) {
       if ((event.ctrlKey || event.metaKey) && event.shiftKey && (event.key === ' ' || event.code === 'Space')) {
         event.preventDefault();
@@ -280,8 +281,12 @@
         recall(true);
         return;
       }
-      // Alt+Shift+E / Alt+Shift+M: Expand / What is missing? for the cursor's line, once its passages are fetched
-      if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && (event.code === 'KeyE' || event.code === 'KeyM')) {
+      // Ctrl+E / Ctrl+M (2026-12-19) or Alt+Shift+E / Alt+Shift+M: Expand / What is missing? for the
+      // cursor's line, once its passages are fetched. Ctrl only off a Mac, where Ctrl+E ends the line
+      // (and Cmd+M minimises the window); Ctrl+Shift+E/M belong to the browser's devtools; Ctrl+Alt is AltGr
+      var ctrlKeys = event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey && !isMac;
+      var altKeys = event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey;
+      if ((ctrlKeys || altKeys) && (event.code === 'KeyE' || event.code === 'KeyM')) {
         var action = event.code === 'KeyE' ? 'recall-expand' : 'recall-missing';
         if (!aiBox || !aiBox.querySelector('[data-recall-ai="' + action + '"]')) return;
         event.preventDefault();
